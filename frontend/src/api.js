@@ -14,6 +14,8 @@ export const createTopic = (name) =>
     body: JSON.stringify({ name }),
   });
 
+
+//getting and sending chats
 export const getChats = (topicID) => request(`/topics/${topicID}/chats`);
 
 // POST /chats takes a Pydantic ChatCreate, so JSON body
@@ -24,7 +26,10 @@ export const createChat = (topicID, name) =>
     body: JSON.stringify({ name }),
   });
 
-export const getMessages = (chatID) => request(`/chats/${chatID}/messages`);
+// delete a chat (and its messages). Returns 204 with no body.
+export const deleteChat = (chatID) => request(`/chats/${chatID}`, { method: "DELETE" });
+
+export const getMessages =(chatID) => request(`/chats/${chatID}/messages`);
 
 export const sendMessage = (chatID, content) => 
 request(`/chats/${chatID}/messages`, {
@@ -33,6 +38,29 @@ request(`/chats/${chatID}/messages`, {
   body: JSON.stringify({ content }),
 });
 
+// flashcard decks
+export const getDecks = (topicID) => request(`/topics/${topicID}/decks`);
+
+// cards in a deck
+export const getCards = (deckID) => request(`/decks/${deckID}/cards`);
+
+// delete a deck (and its cards). Returns 204 with no body.
+export const deleteDeck = (deckID) => request(`/decks/${deckID}`, { method: "DELETE" });
+
+// create a new deck in a topic
+// options: { includeWikipedia, wikiQuery }
+export const createDeck = (topicID, name, { includeWikipedia = false, wikiQuery = null } = {}) =>
+  request(`/topics/${topicID}/decks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      include_wikipedia: includeWikipedia,
+      wiki_query: includeWikipedia && wikiQuery ? wikiQuery : null,
+    }),
+  });
+
+// a topics files
 export const list_sources = (topicID) => request(`/topics/${topicID}/sources`);
 
 // POST /topics/{id}/sources takes UploadFile = File(...), so MULTIPART body.

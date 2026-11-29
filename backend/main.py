@@ -369,6 +369,13 @@ def list_chats(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     ).all()
     return [ChatOut(id=c.id, topic_id=c.topic_id, name=c.name) for c in chats]
 
+# delete a chat; its messages go with it via ondelete="CASCADE" on Message.chat_id
+@app.delete("/chats/{chat_id}", status_code=204)
+def delete_chat(chat_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    chat = get_owned_chat(session, chat_id, user)
+    session.delete(chat)
+    session.commit()
+
 #retrieve chat messages
 @app.get("/chats/{chat_id}/messages", response_model=list[MessageOut])
 def get_messages(chat_id: uuid.UUID, user: CurrentUser, session: SessionDep):
@@ -424,7 +431,6 @@ def create_deck(topic_id: uuid.UUID, body: DeckCreate, user: BudgetedUser):
     #returns the deck id, name, and the cards
     return output_deck
 
-
 #just gets the deck id, name, card count
 @app.get("/topics/{topic_id}/decks", response_model=list[DeckListOut])
 def list_decks(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
@@ -453,6 +459,13 @@ def list_deck_cards(deck_id: uuid.UUID, user:CurrentUser, session: SessionDep):
         select(Flashcard).where(Flashcard.deck_id == deck_id)
     ).all()
     return [CardOut(id=c.id, front=c.title, back=c.content) for c in cards]
+
+# delete a deck; its cards go with it via ondelete="CASCADE" on Flashcard.deck_id
+@app.delete("/decks/{deck_id}", status_code=204)
+def delete_deck(deck_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    deck = get_owned_deck(session, deck_id, user)
+    session.delete(deck)
+    session.commit()
 
 
 #----quizzes section-----

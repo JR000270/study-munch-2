@@ -1,6 +1,6 @@
 import { useOutletContext, Link} from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { getChats, createChat, getMessages, sendMessage } from '../api';
+import { getChats, createChat, deleteChat, getMessages, sendMessage } from '../api';
 
 export default function ChatRoom() {
   const { topic } = useOutletContext();
@@ -48,6 +48,18 @@ export default function ChatRoom() {
       }
     }
 
+  //for deleting a chat (and its messages) from the topic
+  async function handleDelete(c) {
+      if (!window.confirm(`Delete "${c.name}" and all its messages?`)) return;
+      setError("");
+      try {
+        await deleteChat(c.id);
+        setChats((prev) => prev.filter((x) => x.id !== c.id));   // remove from the list without refetching
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+
   //for sending a new message in the selected chat
   async function handleSendMessage(e) {
       e.preventDefault();
@@ -80,9 +92,16 @@ export default function ChatRoom() {
                   <li className="text-orange-200">No chats yet. Add your first one below.</li>
                   )}
                 {chats.map((c) => (
-                  <li key={c.id}>
-                    <button onClick={() => setChat(c)} className="w-full text-left px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50">
+                  <li key={c.id} className="flex items-center gap-1">
+                    <button onClick={() => setChat(c)} className="flex-1 text-left px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50">
                       {c.name}
+                    </button>
+                    <button
+                      onClick={() => handleDelete(c)}
+                      aria-label={`Delete ${c.name}`}
+                      className="px-3 py-2 rounded text-orange-200 hover:bg-red-900/60 hover:text-red-300"
+                    >
+                      ✕
                     </button>
                   </li>
                 ))}
