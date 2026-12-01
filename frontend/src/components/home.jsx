@@ -42,7 +42,7 @@ export default function Home() {
       <p className="text-orange-400 text-xl pt-4 px-5">It's time to lock in</p>
       <p className="text-orange-400 text-xl pt-4">Topics</p>
 
-      <div className="bg-amber-900 border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">
+      <div className="border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">
         {/* max-h + overflow-y-auto: the box grows until it hits the max height, then scrolls */}
         <ul className="max-h-72 overflow-y-auto flex flex-col gap-1">
           {loading && <li className="text-orange-200">Loading...</li>}

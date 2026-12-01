@@ -202,6 +202,13 @@ def get_owned_chat(session: Session, chat_id: uuid.UUID, user: User) -> Chat:
     get_owned_topic(session, chat.topic_id, user)   # a chat belongs to you if its topic does
     return chat
 
+def get_owned_source(session: Session, source_id: uuid.UUID, user: User) -> Source:
+    source = session.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    get_owned_topic(session, source.topic_id, user)
+    return source
+
 def get_owned_deck(session: Session, deck_id: uuid.UUID, user: User) -> FlashcardDeck:
     deck = session.get(FlashcardDeck, deck_id)
     if deck is None:
@@ -349,6 +356,18 @@ def list_sources(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     get_owned_topic(session, topic_id, user)
     sources = session.exec(select(Source).where(Source.topic_id == topic_id)).all()
     return [SourceOut(id=s.id, name=s.name, source_type=s.source_type) for s in sources]
+
+
+# delete a source; its chunks go with it via ondelete="CASCADE" on Chunk.source_id.
+# The uploaded file is removed after the commit so a failed delete never loses the file.
+@app.delete("/sources/{source_id}", status_code=204)
+def delete_source(source_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    source = get_owned_source(session, source_id, user)
+    storage_path = source.storage_path
+    session.delete(source)
+    session.commit()
+    if storage_path:
+        Path(storage_path).unlink(missing_ok=True)
 
 
 # ---------- Chats ----------

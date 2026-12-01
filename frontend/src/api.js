@@ -63,6 +63,9 @@ export const createDeck = (topicID, name, { includeWikipedia = false, wikiQuery 
 // a topics files
 export const list_sources = (topicID) => request(`/topics/${topicID}/sources`);
 
+// delete a source (and its chunks + uploaded file). Returns 204 with no body.
+export const deleteSource = (sourceID) => request(`/sources/${sourceID}`, { method: "DELETE" });
+
 // POST /topics/{id}/sources takes UploadFile = File(...), so MULTIPART body.
 // The field name "file" must match the backend parameter name.
 // Don't set Content-Type: the browser adds it with the multipart boundary.

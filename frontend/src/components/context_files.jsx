@@ -1,6 +1,6 @@
 import { useOutletContext, Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
-import { upload_source, list_sources } from '../api';
+import { upload_source, list_sources, deleteSource } from '../api';
 
 export default function ContextFiles() {
   const { topic } = useOutletContext();
@@ -49,21 +49,32 @@ export default function ContextFiles() {
     <div>
       <h2 className="text-2xl text-orange-400">Context Files for {topic.name}</h2>
     
-      <div className="bg-amber-900 border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">
+      <div className= "border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">
         <ul className="max-h-72 overflow-y-auto flex flex-col gap-1">
           {loading && <li className="text-orange-200">Loading...</li>}
           {!loading && files.length === 0 && (
             <li className="text-orange-200">No files yet. Add your first one below.</li>
           )}
           {files.map((t) => (
-            <li key={t.id}>
-              <button
-                // onClick={() => pick(t)}
-                className={`w-full text-left px-3 py-2 rounded ${
-                  topic?.id === t.id ? "bg-amber-950 text-orange-300" : "text-orange-200 hover:bg-amber-950/50"
-                }`}
-              >
+            <li key={t.id} className="flex items-center gap-1">
+              <span className="flex-1 px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50 truncate">
                 {t.name}
+              </span>
+              <button
+                aria-label={`Delete ${t.name}`}
+                className="px-3 py-2 rounded text-orange-200 hover:bg-red-900/60 hover:text-red-300"
+                onClick={async () => {
+                  if (!window.confirm(`Delete "${t.name}"?`)) return;
+                  setError("");
+                  try {
+                    await deleteSource(t.id);
+                    setFiles((prev) => prev.filter((x) => x.id !== t.id));
+                  } catch (err) {
+                    setError(err.message);
+                  }
+                }}
+              >
+                ✕
               </button>
             </li>
           ))}

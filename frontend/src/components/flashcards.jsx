@@ -1,7 +1,7 @@
 import { useOutletContext, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { getDecks, getCards, createDeck, deleteDeck } from '../api';
-// import { motion } from "motion/react"
+import DeckDisplay from './deck_display';
 
 export default function Flashcards() {
   const { topic } = useOutletContext();
@@ -128,14 +128,7 @@ export default function Flashcards() {
               Back to decks
             </button>
             <h3 className="text-xl text-orange-400">Cards in {deck.name}</h3>
-            <ul>
-              {cards.map((card) => (
-                <li key={card.id}>
-                  <p className="text-lg font-semibold text-amber-600">{card.front}</p>
-                  <p className="text-md text-amber-400">{card.back}</p>
-                </li>
-              ))}
-            </ul>
+            <DeckDisplay key={deck.id} cards={cards} />
           </div>
         )}
       </div>
