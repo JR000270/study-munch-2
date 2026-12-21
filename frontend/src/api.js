@@ -155,3 +155,22 @@ export async function login(username, password) {
 }
 
 export const getMe = () => request("/auth/me");
+
+// this month's usage: { used_tokens, limit, period_start, resets_at, daily: [{date, tokens}], by_feature: [{feature, tokens}] }
+export const getUsage = () => request("/auth/me/usage");
+
+// Returns 204. Requires the current password even though we already have a token.
+export const changePassword = (currentPassword, newPassword) =>
+  request("/auth/me/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+
+// Permanently deletes the account and everything in it. Returns 204.
+export const deleteAccount = (password) =>
+  request("/auth/me", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });

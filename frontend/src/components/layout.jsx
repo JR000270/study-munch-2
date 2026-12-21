@@ -70,7 +70,7 @@ export default function Layout({ user, onSignOut }) {
         </aside>
 
         <main className="flex-1 overflow-y-auto p-6">
-          <Outlet context={{ user, topic, setTopic }} />   {/* space for the different sub pages like chat room ,quizzes, etc. Passing the context & functions like the user and topic */}
+          <Outlet context={{ user, topic, setTopic, signOut: handleSignOut }} />   {/* space for the different sub pages like chat room ,quizzes, etc. Passing the context & functions like the user and topic */}
         </main>
       </div>
     </div>

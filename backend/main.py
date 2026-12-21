@@ -12,17 +12,17 @@ from sqlmodel import Session, select
 
 from db import engine, get_session
 from database.models import User, TokenUsage, Topic, Source, Chat, Message, FlashcardDeck, Flashcard, Quiz, Question, Answer, Attempt, AttemptAnswer
-from auth import CurrentUser, authenticate_user, create_access_token, hash_password
+from auth import CurrentUser, authenticate_user, create_access_token, hash_password, verify_password
 from tools.chunking import ingest_source
 from services.chat_service import chat_turn
 from services.flashcards import plan_card_count, generate_cards
 from services.quizzes import generate_quiz, plan_question_count, estimate_quiz_tokens, DEPTHS
 from tools.passages import  cap_passages, gather_passages
 from file_readers import load_documents, SUPPORTED_EXTENSIONS
-from usage import ensure_budget, ensure_budget_for, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage
+from usage import ensure_budget, ensure_budget_for, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage, usage_breakdown, month_start, next_month_start, effective_limit, new_account_ends_at
 
 
-from datetime import datetime
+from datetime import datetime, date as date_type   # "date" alone would clash with the UsageDay.date field
 from typing import Literal
 
 #start backend: uvicorn main:app --reload
@@ -55,9 +55,30 @@ class UserOut(BaseModel):
     id: uuid.UUID
     username: str
 
+class UsageDay(BaseModel):
+    date: date_type
+    tokens: int
+
+class FeatureUsage(BaseModel):
+    feature: str
+    tokens: int
+
 class UsageOut(BaseModel):
     used_tokens: int
-    limit: int
+    limit: int                                  # what applies right now (reduced for new accounts)
+    full_limit: int                             # what it will be once the new-account period ends
+    new_account_ends_at: datetime | None        # None = not a new account (any more)
+    period_start: datetime
+    resets_at: datetime
+    daily: list[UsageDay]          # only days with usage; the frontend fills the gaps
+    by_feature: list[FeatureUsage]
+
+class PasswordConfirm(BaseModel):
+    password: str
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)   # same rule as UserCreate
 
 class Token(BaseModel):
     access_token: str
@@ -273,7 +294,64 @@ def me(user: CurrentUser):
 @app.get("/auth/me/usage", response_model=UsageOut)
 def get_token_usage(user: CurrentUser, session: SessionDep):
     used = tokens_used_this_month(session, user.id)
-    return UsageOut(used_tokens=used, limit=user.token_limit)
+    daily, by_feature = usage_breakdown(session, user.id)
+    return UsageOut(
+        used_tokens=used,
+        limit=effective_limit(user),
+        full_limit=user.token_limit,
+        new_account_ends_at=new_account_ends_at(user),
+        period_start=month_start(),
+        resets_at=next_month_start(),
+        daily=[UsageDay(date=d, tokens=t) for d, t in daily],
+        by_feature=[FeatureUsage(feature=f, tokens=t) for f, t in by_feature],
+    )
+
+
+# ---------- Account settings ----------
+# Both of these re-check the password even though the request already has a valid token:
+# a token left in an unattended browser (or stolen) shouldn't be enough to lock the
+# real owner out or wipe their account.
+@app.post("/auth/me/password", status_code=204)
+def change_password(body: PasswordChange, user: CurrentUser, session: SessionDep):
+    db_user = session.get(User, user.id)   # CurrentUser is detached from this session
+    if not verify_password(body.current_password, db_user.password_hash):
+        raise HTTPException(status_code=403, detail="Current password is incorrect")
+    if body.current_password == body.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from the current one")
+    db_user.password_hash = hash_password(body.new_password)
+    session.add(db_user)
+    session.commit()
+
+
+# Deleting the user row is enough for the database: every table cascades from users.id
+# (topics -> chats/messages, sources/chunks, quizzes/questions/answers/attempts, decks/cards,
+# plus token_usage). Uploaded files live on disk, so those are removed by hand afterwards.
+# DELETE with a JSON body is unusual but valid; fetch and FastAPI both handle it.
+@app.delete("/auth/me", status_code=204)
+def delete_account(body: PasswordConfirm, user: CurrentUser, session: SessionDep):
+    db_user = session.get(User, user.id)
+    if not verify_password(body.password, db_user.password_hash):
+        raise HTTPException(status_code=403, detail="Password is incorrect")
+
+    # Collect file paths BEFORE the delete; afterwards the rows that point to them are gone.
+    paths = session.exec(
+        select(Source.storage_path).join(Topic, Source.topic_id == Topic.id)
+        .where(Topic.user_id == db_user.id)
+    ).all()
+    topic_ids = session.exec(select(Topic.id).where(Topic.user_id == db_user.id)).all()
+
+    session.delete(db_user)
+    session.commit()
+
+    # Same order as delete_source: files go only after the commit succeeded.
+    for p in paths:
+        if p:
+            Path(p).unlink(missing_ok=True)
+    for tid in topic_ids:
+        try:
+            (UPLOAD_DIR / str(tid)).rmdir()   # only removes it if empty, never anything unexpected
+        except OSError:
+            pass
 
 # ---------- Topics ----------
 @app.post("/topics", response_model=TopicOut, status_code=201)

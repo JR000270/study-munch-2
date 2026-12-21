@@ -14,6 +14,7 @@ export default function Flashcards() {
   const [newName, setNewName] = useState("");
   const [includeWiki, setIncludeWiki] = useState(false);
   const [wikiQuery, setWikiQuery] = useState("");
+  const [creating, setCreating] = useState(false);
 
   // load decks whenever the topic changes
   useEffect(() => {
@@ -75,20 +76,23 @@ export default function Flashcards() {
                 </li>
               ))}
             </ul>
-            <form className="flex gap-2 pt-2 border-t border-amber-700" onSubmit={async (e) => {
+            <form className="flex flex-wrap gap-2 pt-2 border-t border-amber-700" onSubmit={async (e) => {
               e.preventDefault();
               if (!newName.trim()) return;
               setError("");
+              setCreating(true);
               try {
-                const newDeck = await createDeck(topic.id, newName, {
+                const newDeck = await createDeck(topic.id, newName.trim(), {
                   includeWikipedia: includeWiki,
                   wikiQuery: wikiQuery.trim(),
                 });
-                setDecks([...decks, newDeck]);
+                setDecks((prev) => [...prev, newDeck]);
                 setNewName("");
                 setWikiQuery("");
               } catch {
                 setError("Failed to create deck.");
+              } finally {
+                setCreating(false);
               }
             }}>
               <input
@@ -96,14 +100,21 @@ export default function Flashcards() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 className="flex-1 p-2 rounded bg-black text-white"
-                placeholder="Enter deck name"
+                placeholder="New deck name"
               />
-              <label>
+              <button
+                type="submit"
+                disabled={!newName.trim() || creating}
+                className="p-2 rounded bg-orange-500 font-bold disabled:opacity-50 enabled:hover:cursor-pointer"
+              >
+                {creating ? "Creating..." : "Create Deck"}
+              </button>
+              <label className="w-full flex items-center gap-2 text-orange-200">
                 <input
                   type="checkbox"
                   checked={includeWiki}
-                  className="border border-amber-600 rounded"
                   onChange={(e) => setIncludeWiki(e.target.checked)}
+                  className="accent-orange-500"
                 />
                 Include Wikipedia search
               </label>
@@ -112,13 +123,10 @@ export default function Flashcards() {
                   type="text"
                   value={wikiQuery}
                   onChange={(e) => setWikiQuery(e.target.value)}
-                  className="p-2 rounded bg-amber-600 text-white"
+                  className="w-full p-2 rounded bg-black text-white border border-amber-600"
                   placeholder="Wikipedia search (optional, defaults to topic)"
                 />
               )}
-              <button type="submit" className="p-2 rounded bg-amber-600 text-white">
-                Create Deck
-              </button>
             </form>
           </div>
         )}
