@@ -43,6 +43,18 @@ def ensure_budget(session: Session, user: User) -> None:
     if tokens_used_this_month(session, user.id) >= user.token_limit:
         raise HTTPException(status_code=429, detail="Monthly token limit reached")
 
+def ensure_budget_for(user: User, needed: int) -> None:
+    """Refuse up front when a job is estimated to cost more than the user has left this month.
+    ensure_budget only stops users who are already over; this stops one big job from blowing past the limit."""
+    with Session(engine) as session:
+        remaining = user.token_limit - tokens_used_this_month(session, user.id)
+    if needed > remaining:
+        raise HTTPException(
+            status_code=429,
+            detail=f"This needs about {needed:,} tokens but you have {max(remaining, 0):,} left this month. "
+                   "Try a lighter depth.",
+        )
+
 def record_usage(user_id, feature: str, counter: TokenCountingHandler) -> None:
     with Session(engine) as session:
         session.add(TokenUsage(

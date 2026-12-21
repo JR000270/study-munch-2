@@ -14,7 +14,7 @@ export default function DeckDisplay({ cards }) {
   const [flipped, setFlipped] = useState(false);
 
   if (!cards || cards.length === 0) {
-    return <p className="text-orange-200">This deck has no cards yet.</p>;
+    return <p className="text-orange-200">This deck has no cards yet!</p>;
   }
 
   // Guard against the deck shrinking (e.g. a card was removed) while we're past the end.

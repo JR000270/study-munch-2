@@ -60,6 +60,46 @@ export const createDeck = (topicID, name, { includeWikipedia = false, wikiQuery 
     }),
   });
 
+// quizzes in a topic (id, name, num_questions)
+export const getQuizzes = (topicID) => request(`/topics/${topicID}/quizzes`);
+
+// one quiz with its questions and options (no correct answers, those stay on the server)
+export const getQuiz = (quizID) => request(`/quizzes/${quizID}`);
+
+// create a new quiz in a topic
+// options: { includeWikipedia, wikiQuery, depth: "quick" | "standard" | "deep" }
+export const createQuiz = (topicID, name, { includeWikipedia = false, wikiQuery = null, depth = "standard" } = {}) =>
+  request(`/topics/${topicID}/quizzes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      depth,
+      include_wikipedia: includeWikipedia,
+      wiki_query: includeWikipedia && wikiQuery ? wikiQuery : null,
+    }),
+  });
+
+// delete a quiz (and its questions, answers and attempts). Returns 204 with no body.
+export const deleteQuiz = (quizID) => request(`/quizzes/${quizID}`, { method: "DELETE" });
+
+// attempts on a quiz, newest first (id, score, total, created_at)
+export const getAttempts = (quizID) => request(`/quizzes/${quizID}/attempts`);
+
+// one attempt with every question, what was chosen, and what was correct (for review mode)
+export const getAttempt = (attemptID) => request(`/attempts/${attemptID}`);
+
+// grade and save an attempt. answers: [{ question_id, answer_id }, ...]
+export const submitAttempt = (quizID, answers) =>
+  request(`/quizzes/${quizID}/attempts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers }),
+  });
+
+// delete an attempt (and its chosen answers). Returns 204 with no body.
+export const deleteAttempt = (attemptID) => request(`/attempts/${attemptID}`, { method: "DELETE" });
+
 // a topics files
 export const list_sources = (topicID) => request(`/topics/${topicID}/sources`);
 

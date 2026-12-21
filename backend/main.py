@@ -16,13 +16,14 @@ from auth import CurrentUser, authenticate_user, create_access_token, hash_passw
 from tools.chunking import ingest_source
 from services.chat_service import chat_turn
 from services.flashcards import plan_card_count, generate_cards
-from services.quizzes import generate_quiz, plan_question_count
+from services.quizzes import generate_quiz, plan_question_count, estimate_quiz_tokens, DEPTHS
 from tools.passages import  cap_passages, gather_passages
 from file_readers import load_documents, SUPPORTED_EXTENSIONS
-from usage import ensure_budget, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage
+from usage import ensure_budget, ensure_budget_for, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage
 
 
 from datetime import datetime
+from typing import Literal
 
 #start backend: uvicorn main:app --reload
 # #other usage commands:
@@ -118,7 +119,8 @@ class QuizCreate(BaseModel):
     source_ids: list[uuid.UUID] = []
     include_wikipedia: bool = False
     wiki_query: str | None = None
-    num_questions: int | None = Field(default=None, ge=1, le=20)   # optional; plan_question_count clamps it anyway
+    depth: Literal["quick", "standard", "deep"] = "standard"       # how much of the sources to read (see DEPTHS)
+    num_questions: int | None = Field(default=None, ge=1, le=40)   # optional; plan_question_count clamps it to the depth's max
 
 class OptionOut(BaseModel):          # an Answer row, minus is_correct
     id: uuid.UUID
@@ -491,11 +493,15 @@ def delete_deck(deck_id: uuid.UUID, user: CurrentUser, session: SessionDep):
 @app.post("/topics/{topic_id}/quizzes", status_code=201, response_model=QuizOut)
 def create_quiz(topic_id: uuid.UUID, body: QuizCreate, user: BudgetedUser):
     counter, cb = make_token_counter()
+    depth = DEPTHS[body.depth]
 
     passages = gather_passages(topic_id, user, body.source_ids,
-                               body.include_wikipedia, body.wiki_query)
-    num_questions = plan_question_count(len(passages), body.num_questions)
-    generated = generate_quiz(passages, num_questions, cb)   # slow LLM call, no session open
+                               body.include_wikipedia, body.wiki_query,
+                               depth.sample_fraction, depth.max_chunks_per_source, depth.max_passages)
+    num_questions = plan_question_count(len(passages), body.num_questions, depth.max_questions)
+    # deep quizzes are expensive: refuse before calling the LLM if the user can't afford this one
+    ensure_budget_for(user, estimate_quiz_tokens(passages, num_questions))
+    generated = generate_quiz(passages, num_questions, cb)   # slow LLM call(s), no session open
     #accounts for the tokens used in the attempt even if it is a failed one
     record_usage(user.id, "quiz", counter)
     if not generated:
@@ -527,11 +533,7 @@ def create_quiz(topic_id: uuid.UUID, body: QuizCreate, user: BudgetedUser):
                 for q, answers in rows
             ],
         )
-        session.add(TokenUsage(
-                            user_id=user.id, feature="quiz", model="gpt-4.1",
-                            prompt_tokens=counter.prompt_llm_token_count,
-                            completion_tokens=counter.completion_llm_token_count,
-        ))
+        # usage was already recorded above by record_usage, so it isn't added again here
         session.commit()
 
     #print(counter.llm_token_counts)
@@ -578,7 +580,15 @@ def get_quiz_list(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
     ).all()
     question_counts = {quiz_id: count for quiz_id, count in rows}
 
-    return [QuizListOut(id=q.id, name=q.name, num_questions=question_counts.get(q.id, 0)) for q in quizzes]    
+    return [QuizListOut(id=q.id, name=q.name, num_questions=question_counts.get(q.id, 0)) for q in quizzes]
+
+# delete a quiz; its questions, answers, attempts and attempt answers all go with it
+# via ondelete="CASCADE" on their foreign keys
+@app.delete("/quizzes/{quiz_id}", status_code=204)
+def delete_quiz(quiz_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    quiz = get_owned_quiz(session, quiz_id, user)
+    session.delete(quiz)
+    session.commit()
 
 
 
@@ -690,3 +700,10 @@ def get_attempts(quiz_id: uuid.UUID, user: CurrentUser, session: SessionDep)->li
         AttemptListOut(id=a.id, score=a.score, total=total_questions, created_at=a.created_at)
         for a in attempts
     ]
+
+# delete an attempt; its chosen answers go with it via ondelete="CASCADE" on AttemptAnswer.attempt_id
+@app.delete("/attempts/{attempt_id}", status_code=204)
+def delete_attempt(attempt_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    attempt = get_owned_attempt(session, attempt_id, user)
+    session.delete(attempt)
+    session.commit()
