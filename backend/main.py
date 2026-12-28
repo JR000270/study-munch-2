@@ -10,22 +10,32 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-# from llama_index.core import SimpleDirectoryReader
-
 from db import engine, get_session
-from backend.database.models import User, TokenUsage, Topic, Source, Chat, Message, FlashcardDeck, Flashcard, Quiz, Question, Answer, Attempt, AttemptAnswer
-from auth import CurrentUser, authenticate_user, create_access_token, hash_password
-from chunking import ingest_source
-from chat_service import chat_turn
-from flashcards import plan_card_count, generate_cards
-from quizzes import generate_quiz, plan_question_count
-from passages import  cap_passages, gather_passages
+from database.models import User, TokenUsage, Topic, Source, Chat, Message, FlashcardDeck, Flashcard, Quiz, Question, Answer, Attempt, AttemptAnswer
+from auth import CurrentUser, authenticate_user, create_access_token, hash_password, verify_password
+from tools.chunking import ingest_source
+from services.chat_service import chat_turn
+from services.flashcards import plan_card_count, generate_cards
+from services.quizzes import generate_quiz, plan_question_count, estimate_quiz_tokens, DEPTHS
+from tools.passages import  cap_passages, gather_passages
 from file_readers import load_documents, SUPPORTED_EXTENSIONS
-from usage import ensure_budget, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage
+from usage import ensure_budget, ensure_budget_for, make_token_counter, tokens_used_this_month, BudgetedUser, record_usage, usage_breakdown, month_start, next_month_start, effective_limit, new_account_ends_at
 
 
-from datetime import datetime
+from datetime import datetime, date as date_type   # "date" alone would clash with the UsageDay.date field
+from typing import Literal
 
+#start backend: uvicorn main:app --reload
+# #other usage commands:
+# cd backend
+# uvicorn main:app --reload
+# python -m tests.test_flashcards  old: python tests/test_flashcards.py
+# python -m database.create_db
+# alembic upgrade headcd backend
+# uvicorn main:app --reload
+# python -m tests.test_flashcards  old: python tests/test_flashcards.py
+# python -m database.create_db
+# alembic upgrade head
 
 UPLOAD_DIR = Path("uploads")
 ALLOWED_EXTENSIONS = SUPPORTED_EXTENSIONS
@@ -45,9 +55,30 @@ class UserOut(BaseModel):
     id: uuid.UUID
     username: str
 
+class UsageDay(BaseModel):
+    date: date_type
+    tokens: int
+
+class FeatureUsage(BaseModel):
+    feature: str
+    tokens: int
+
 class UsageOut(BaseModel):
     used_tokens: int
-    limit: int
+    limit: int                                  # what applies right now (reduced for new accounts)
+    full_limit: int                             # what it will be once the new-account period ends
+    new_account_ends_at: datetime | None        # None = not a new account (any more)
+    period_start: datetime
+    resets_at: datetime
+    daily: list[UsageDay]          # only days with usage; the frontend fills the gaps
+    by_feature: list[FeatureUsage]
+
+class PasswordConfirm(BaseModel):
+    password: str
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)   # same rule as UserCreate
 
 class Token(BaseModel):
     access_token: str
@@ -109,7 +140,8 @@ class QuizCreate(BaseModel):
     source_ids: list[uuid.UUID] = []
     include_wikipedia: bool = False
     wiki_query: str | None = None
-    num_questions: int | None = Field(default=None, ge=1, le=20)   # optional; plan_question_count clamps it anyway
+    depth: Literal["quick", "standard", "deep"] = "standard"       # how much of the sources to read (see DEPTHS)
+    num_questions: int | None = Field(default=None, ge=1, le=40)   # optional; plan_question_count clamps it to the depth's max
 
 class OptionOut(BaseModel):          # an Answer row, minus is_correct
     id: uuid.UUID
@@ -193,6 +225,13 @@ def get_owned_chat(session: Session, chat_id: uuid.UUID, user: User) -> Chat:
     get_owned_topic(session, chat.topic_id, user)   # a chat belongs to you if its topic does
     return chat
 
+def get_owned_source(session: Session, source_id: uuid.UUID, user: User) -> Source:
+    source = session.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    get_owned_topic(session, source.topic_id, user)
+    return source
+
 def get_owned_deck(session: Session, deck_id: uuid.UUID, user: User) -> FlashcardDeck:
     deck = session.get(FlashcardDeck, deck_id)
     if deck is None:
@@ -255,7 +294,64 @@ def me(user: CurrentUser):
 @app.get("/auth/me/usage", response_model=UsageOut)
 def get_token_usage(user: CurrentUser, session: SessionDep):
     used = tokens_used_this_month(session, user.id)
-    return UsageOut(used_tokens=used, limit=user.token_limit)
+    daily, by_feature = usage_breakdown(session, user.id)
+    return UsageOut(
+        used_tokens=used,
+        limit=effective_limit(user),
+        full_limit=user.token_limit,
+        new_account_ends_at=new_account_ends_at(user),
+        period_start=month_start(),
+        resets_at=next_month_start(),
+        daily=[UsageDay(date=d, tokens=t) for d, t in daily],
+        by_feature=[FeatureUsage(feature=f, tokens=t) for f, t in by_feature],
+    )
+
+
+# ---------- Account settings ----------
+# Both of these re-check the password even though the request already has a valid token:
+# a token left in an unattended browser (or stolen) shouldn't be enough to lock the
+# real owner out or wipe their account.
+@app.post("/auth/me/password", status_code=204)
+def change_password(body: PasswordChange, user: CurrentUser, session: SessionDep):
+    db_user = session.get(User, user.id)   # CurrentUser is detached from this session
+    if not verify_password(body.current_password, db_user.password_hash):
+        raise HTTPException(status_code=403, detail="Current password is incorrect")
+    if body.current_password == body.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from the current one")
+    db_user.password_hash = hash_password(body.new_password)
+    session.add(db_user)
+    session.commit()
+
+
+# Deleting the user row is enough for the database: every table cascades from users.id
+# (topics -> chats/messages, sources/chunks, quizzes/questions/answers/attempts, decks/cards,
+# plus token_usage). Uploaded files live on disk, so those are removed by hand afterwards.
+# DELETE with a JSON body is unusual but valid; fetch and FastAPI both handle it.
+@app.delete("/auth/me", status_code=204)
+def delete_account(body: PasswordConfirm, user: CurrentUser, session: SessionDep):
+    db_user = session.get(User, user.id)
+    if not verify_password(body.password, db_user.password_hash):
+        raise HTTPException(status_code=403, detail="Password is incorrect")
+
+    # Collect file paths BEFORE the delete; afterwards the rows that point to them are gone.
+    paths = session.exec(
+        select(Source.storage_path).join(Topic, Source.topic_id == Topic.id)
+        .where(Topic.user_id == db_user.id)
+    ).all()
+    topic_ids = session.exec(select(Topic.id).where(Topic.user_id == db_user.id)).all()
+
+    session.delete(db_user)
+    session.commit()
+
+    # Same order as delete_source: files go only after the commit succeeded.
+    for p in paths:
+        if p:
+            Path(p).unlink(missing_ok=True)
+    for tid in topic_ids:
+        try:
+            (UPLOAD_DIR / str(tid)).rmdir()   # only removes it if empty, never anything unexpected
+        except OSError:
+            pass
 
 # ---------- Topics ----------
 @app.post("/topics", response_model=TopicOut, status_code=201)
@@ -342,6 +438,18 @@ def list_sources(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     return [SourceOut(id=s.id, name=s.name, source_type=s.source_type) for s in sources]
 
 
+# delete a source; its chunks go with it via ondelete="CASCADE" on Chunk.source_id.
+# The uploaded file is removed after the commit so a failed delete never loses the file.
+@app.delete("/sources/{source_id}", status_code=204)
+def delete_source(source_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    source = get_owned_source(session, source_id, user)
+    storage_path = source.storage_path
+    session.delete(source)
+    session.commit()
+    if storage_path:
+        Path(storage_path).unlink(missing_ok=True)
+
+
 # ---------- Chats ----------
 @app.post("/topics/{topic_id}/chats", response_model=ChatOut, status_code=201)
 def create_chat(topic_id: uuid.UUID, body: ChatCreate, user: CurrentUser, session: SessionDep):
@@ -360,7 +468,14 @@ def list_chats(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     ).all()
     return [ChatOut(id=c.id, topic_id=c.topic_id, name=c.name) for c in chats]
 
+# delete a chat; its messages go with it via ondelete="CASCADE" on Message.chat_id
+@app.delete("/chats/{chat_id}", status_code=204)
+def delete_chat(chat_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    chat = get_owned_chat(session, chat_id, user)
+    session.delete(chat)
+    session.commit()
 
+#retrieve chat messages
 @app.get("/chats/{chat_id}/messages", response_model=list[MessageOut])
 def get_messages(chat_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     get_owned_chat(session, chat_id, user)
@@ -415,7 +530,6 @@ def create_deck(topic_id: uuid.UUID, body: DeckCreate, user: BudgetedUser):
     #returns the deck id, name, and the cards
     return output_deck
 
-
 #just gets the deck id, name, card count
 @app.get("/topics/{topic_id}/decks", response_model=list[DeckListOut])
 def list_decks(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep):
@@ -445,16 +559,27 @@ def list_deck_cards(deck_id: uuid.UUID, user:CurrentUser, session: SessionDep):
     ).all()
     return [CardOut(id=c.id, front=c.title, back=c.content) for c in cards]
 
+# delete a deck; its cards go with it via ondelete="CASCADE" on Flashcard.deck_id
+@app.delete("/decks/{deck_id}", status_code=204)
+def delete_deck(deck_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    deck = get_owned_deck(session, deck_id, user)
+    session.delete(deck)
+    session.commit()
+
 
 #----quizzes section-----
 @app.post("/topics/{topic_id}/quizzes", status_code=201, response_model=QuizOut)
 def create_quiz(topic_id: uuid.UUID, body: QuizCreate, user: BudgetedUser):
     counter, cb = make_token_counter()
+    depth = DEPTHS[body.depth]
 
     passages = gather_passages(topic_id, user, body.source_ids,
-                               body.include_wikipedia, body.wiki_query)
-    num_questions = plan_question_count(len(passages), body.num_questions)
-    generated = generate_quiz(passages, num_questions, cb)   # slow LLM call, no session open
+                               body.include_wikipedia, body.wiki_query,
+                               depth.sample_fraction, depth.max_chunks_per_source, depth.max_passages)
+    num_questions = plan_question_count(len(passages), body.num_questions, depth.max_questions)
+    # deep quizzes are expensive: refuse before calling the LLM if the user can't afford this one
+    ensure_budget_for(user, estimate_quiz_tokens(passages, num_questions))
+    generated = generate_quiz(passages, num_questions, cb)   # slow LLM call(s), no session open
     #accounts for the tokens used in the attempt even if it is a failed one
     record_usage(user.id, "quiz", counter)
     if not generated:
@@ -486,11 +611,7 @@ def create_quiz(topic_id: uuid.UUID, body: QuizCreate, user: BudgetedUser):
                 for q, answers in rows
             ],
         )
-        session.add(TokenUsage(
-                            user_id=user.id, feature="quiz", model="gpt-4.1",
-                            prompt_tokens=counter.prompt_llm_token_count,
-                            completion_tokens=counter.completion_llm_token_count,
-        ))
+        # usage was already recorded above by record_usage, so it isn't added again here
         session.commit()
 
     #print(counter.llm_token_counts)
@@ -537,7 +658,15 @@ def get_quiz_list(topic_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
     ).all()
     question_counts = {quiz_id: count for quiz_id, count in rows}
 
-    return [QuizListOut(id=q.id, name=q.name, num_questions=question_counts.get(q.id, 0)) for q in quizzes]    
+    return [QuizListOut(id=q.id, name=q.name, num_questions=question_counts.get(q.id, 0)) for q in quizzes]
+
+# delete a quiz; its questions, answers, attempts and attempt answers all go with it
+# via ondelete="CASCADE" on their foreign keys
+@app.delete("/quizzes/{quiz_id}", status_code=204)
+def delete_quiz(quiz_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    quiz = get_owned_quiz(session, quiz_id, user)
+    session.delete(quiz)
+    session.commit()
 
 
 
@@ -649,3 +778,10 @@ def get_attempts(quiz_id: uuid.UUID, user: CurrentUser, session: SessionDep)->li
         AttemptListOut(id=a.id, score=a.score, total=total_questions, created_at=a.created_at)
         for a in attempts
     ]
+
+# delete an attempt; its chosen answers go with it via ondelete="CASCADE" on AttemptAnswer.attempt_id
+@app.delete("/attempts/{attempt_id}", status_code=204)
+def delete_attempt(attempt_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    attempt = get_owned_attempt(session, attempt_id, user)
+    session.delete(attempt)
+    session.commit()

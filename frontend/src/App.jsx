@@ -1,122 +1,60 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import './App.css';
+import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import Welcome from './components/welcome';
+import Layout from './components/layout';
+import Home from './components/home';
+import ChatRoom from './components/chat_room';
+import Quizzes from './components/quizzes';
+import Flashcards from './components/flashcards';
+import ContextFiles from './components/context_files';
+import UserPage from './components/user_page';
+import { getToken, clearToken, getMe } from './api';
+import { motion } from "motion/react"
 
-function App() {
-  const [count, setCount] = useState(0)
+
+function AppContent() {
+  const [user, setUser] = useState(null);         // null = signed out
+  const [checking, setChecking] = useState(true);
+
+  // On first load: if a token was saved, ask the backend who it belongs to.
+  useEffect(() => {
+    if (!getToken()) { setChecking(false); return; }
+    getMe()
+      .then(setUser)
+      .catch(() => clearToken())                  // expired (60 min) or invalid: discard it
+      .finally(() => setChecking(false));
+  }, []);
+
+  function signOut() {
+    clearToken();
+    setUser(null);
+  }
+
+  if (checking) return null;   // otherwise a signed-in user briefly sees the landing page
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="bg-black min-h-screen">
+      <Routes>
+        <Route path="/"
+          element={user ? <Navigate to="/home" replace /> : <Welcome onSignIn={setUser} />} />
+        {/* Pathless layout route: no URL of its own, it just wraps its children */}
+        <Route element={user ? <Layout user={user} onSignOut={signOut} /> : <Navigate to="/" replace />}>
+          <Route path="home" element={<Home />} />
+          <Route path="chat" element={<ChatRoom />} />
+          <Route path="quizzes" element={<Quizzes />} />
+          <Route path="flashcards" element={<Flashcards />} />
+          <Route path="files" element={<ContextFiles />} />
+          <Route path="user" element={<UserPage />} />
+        </Route>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {/* Any unknown URL goes back to the start */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  );
 }
 
-export default App
+export default function App() {
+  return <BrowserRouter><AppContent /></BrowserRouter>;
+}
