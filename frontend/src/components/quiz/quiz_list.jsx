@@ -16,11 +16,12 @@ export default function QuizList({ topic, onSelect }) {
 
   // load quizzes whenever the topic changes
   useEffect(() => {
+    if (!topic) return;
     getQuizzes(topic.id)
       .then(setQuizzes)
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [topic.id]);
+  }, [topic?.id]);
 
   //for adding a new quiz to the topic (slow: the backend writes the questions with the LLM)
   async function handleAdd(e) {

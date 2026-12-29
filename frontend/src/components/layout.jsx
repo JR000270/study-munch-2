@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import muncherAvatar from '../assets/images/study_munch.png';
 
 const links = [
   { to: "/home", label: "Home" },
@@ -37,9 +38,12 @@ export default function Layout({ user, onSignOut }) {
 
   return (
     <div className="h-screen flex flex-col">
-      <header className="px-6 py-3 border-b border-amber-900">
-        <h1 className="text-3xl font-bold text-orange-500">Study Munch</h1>
-        <p className="text-orange-200 text-sm">{topic ? `Munching on: ${topic.name}` : "No topic selected"}</p>
+      <header className="flex items-center gap-3 px-6 py-3 border-b border-amber-900">
+        <img src={muncherAvatar} alt="" className="w-12 h-12 shrink-0 rounded-full object-cover" />
+        <div>
+          <h1 className="text-3xl font-bold text-orange-500">Study Munch</h1>
+          <p className="text-orange-200 text-sm">{topic ? `Munching on: ${topic.name}` : "No topic selected"}</p>
+        </div>
       </header>
 
       <div className="flex flex-1 min-h-0">

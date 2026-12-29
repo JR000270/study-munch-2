@@ -74,10 +74,10 @@ class UsageOut(BaseModel):
     by_feature: list[FeatureUsage]
 
 class PasswordConfirm(BaseModel):
-    password: str
+    password: str = Field(max_length=128)   # caps Argon2 work; no real password is longer
 
 class PasswordChange(BaseModel):
-    current_password: str
+    current_password: str = Field(max_length=128)
     new_password: str = Field(min_length=8, max_length=128)   # same rule as UserCreate
 
 class Token(BaseModel):
@@ -98,7 +98,7 @@ class SourceOut(BaseModel):
     chunk_count: int | None = None
 
 class ChatCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
 
 class ChatOut(BaseModel):
     id: uuid.UUID
@@ -106,17 +106,17 @@ class ChatOut(BaseModel):
     name: str
 
 class MessageIn(BaseModel):
-    content: str
+    content: str = Field(max_length=8000)   # every char goes to the LLM, so size = cost
 
 class MessageOut(BaseModel):
     role: str
     content: str
 
 class DeckCreate(BaseModel):
-    name: str
-    source_ids: list[uuid.UUID] = []
+    name: str = Field(min_length=1, max_length=200)
+    source_ids: list[uuid.UUID] = Field(default=[], max_length=100)
     include_wikipedia: bool = False
-    wiki_query: str | None = None
+    wiki_query: str | None = Field(default=None, max_length=300)
 
 class CardOut(BaseModel):
     id: uuid.UUID
@@ -137,9 +137,9 @@ class DeckListOut(BaseModel):
 # --- Quiz shapes ---
 class QuizCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    source_ids: list[uuid.UUID] = []
+    source_ids: list[uuid.UUID] = Field(default=[], max_length=100)
     include_wikipedia: bool = False
-    wiki_query: str | None = None
+    wiki_query: str | None = Field(default=None, max_length=300)
     depth: Literal["quick", "standard", "deep"] = "standard"       # how much of the sources to read (see DEPTHS)
     num_questions: int | None = Field(default=None, ge=1, le=40)   # optional; plan_question_count clamps it to the depth's max
 
@@ -167,7 +167,7 @@ class SubmittedAnswer(BaseModel):
     answer_id: uuid.UUID
 
 class AttemptIn(BaseModel):
-    answers: list[SubmittedAnswer]
+    answers: list[SubmittedAnswer] = Field(max_length=100)   # quizzes have at most 40 questions
 
 class QuestionResult(BaseModel):
     question_id: uuid.UUID

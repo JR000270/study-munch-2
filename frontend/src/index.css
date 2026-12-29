@@ -1,1 +1,18 @@
 @import "tailwindcss";
+/* Study Muncher peeking up from the bottom of the screen */
+@theme {
+  --animate-munch-rise: munch-rise 0.35s ease-out both;
+}
+
+@keyframes munch-rise {
+  from { transform: translate(-50%, 100%) rotate(-90deg); }
+  to   { transform: translate(-50%, 35%) rotate(-90deg); }
+}
+
+.chat-scroll::-webkit-scrollbar { width: 8px; }
+.chat-scroll::-webkit-scrollbar-track { background: transparent; }
+.chat-scroll::-webkit-scrollbar-thumb {
+  background: #b45309;
+  border-radius: 9999px;
+}
+.chat-scroll::-webkit-scrollbar-thumb:hover { background: #f97316; }
