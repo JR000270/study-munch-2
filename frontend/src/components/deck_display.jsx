@@ -39,7 +39,7 @@ export default function DeckDisplay({ cards }) {
           &lt;
         </button>
 
-        <div className="relative flex-1 h-64 overflow-hidden">
+        <div className="relative flex-1 h-140 overflow-hidden">
           <AnimatePresence initial={false} custom={direction} mode="popLayout">
             <motion.div
               key={card.id ?? current}
