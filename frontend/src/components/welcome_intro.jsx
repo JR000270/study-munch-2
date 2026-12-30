@@ -29,7 +29,7 @@ export function BigChomp({ show, src, onStart }) {
   );
 }
 
-// Peeks over the top of the form. Must be inside a `relative` parent, before the form.
+// Peeks over the top of the form. Note: must be inside a `relative` parent, before the form.
 export function PeekingMunch({ show }) {
   if (!show) return null;
   return (

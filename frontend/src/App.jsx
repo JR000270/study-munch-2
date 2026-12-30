@@ -10,8 +10,6 @@ import Flashcards from './components/flashcards';
 import ContextFiles from './components/context_files';
 import UserPage from './components/user_page';
 import { getToken, clearToken, getMe } from './api';
-import { motion } from "motion/react"
-
 
 function AppContent() {
   const [user, setUser] = useState(null);         // null = signed out
@@ -34,7 +32,7 @@ function AppContent() {
   if (checking) return null;   // otherwise a signed-in user briefly sees the landing page
 
   return (
-    <div className="bg-black min-h-screen">
+    <div className="bg-gray-900 min-h-screen">
       <Routes>
         <Route path="/"
           element={user ? <Navigate to="/home" replace /> : <Welcome onSignIn={setUser} />} />

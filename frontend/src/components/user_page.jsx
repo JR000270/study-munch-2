@@ -16,7 +16,7 @@ export default function UserPage() {
   }
 
   return (
-    <div className="max-w-3xl flex flex-col gap-8">
+    <div className="max-w-3xl flex flex-col gap-8 background bg-gray-800 p-6 rounded-lg shadow-lg border border-amber-900">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl text-orange-400">User Settings</h2>

@@ -39,7 +39,7 @@ export default function Home() {
   return (
     <>
       <h2 className="text-2xl text-orange-400">Welcome back, {user.username}</h2>
-      <p className="text-orange-400 text-xl pt-4 px-5">It's time to lock in</p>
+      {/* <p className="text-orange-400 text-xl pt-4 px-5">It's time to lock in</p> */}
       <p className="text-orange-400 text-xl pt-4">Topics</p>
 
       <div className="border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">

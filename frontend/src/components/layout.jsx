@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import muncherAvatar from '../assets/images/study_munch.png';
+//import muncherAvatar from '../assets/images/study_munch.png';
+import muncherIdle from '../assets/gifs/study_munch_idle.gif';
 
 const links = [
   { to: "/home", label: "Home" },
@@ -34,21 +35,23 @@ export default function Layout({ user, onSignOut }) {
 
   // NavLink calls this with { isActive }, so the current page's link can be highlighted
   const linkClass = ({ isActive }) =>
-    `block px-3 py-2 rounded ${isActive ? "bg-amber-950 text-orange-400" : "text-orange-200 hover:bg-amber-950/50"}`;
+    `block px-3 py-2 rounded ${isActive ? "bg-amber-700/50 text-orange-400" : "text-orange-200 hover:bg-amber-900/50"}`;
 
   return (
+    //top bar of layout with study munch title
     <div className="h-screen flex flex-col">
-      <header className="flex items-center gap-3 px-6 py-3 border-b border-amber-900">
-        <img src={muncherAvatar} alt="" className="w-12 h-12 shrink-0 rounded-full object-cover" />
+      <header className="relative z-10 flex items-center gap-3 px-6 py-3 bg-orange-800/40 border-b rounded-br-4xl border-amber-900 shadow-amber-500/30 shadow-xl">
+        <img src={muncherIdle} alt="study munch " className="w-12 h-12 shrink-0 rounded-full object-cover" />
         <div>
           <h1 className="text-3xl font-bold text-orange-500">Study Munch</h1>
           <p className="text-orange-200 text-sm">{topic ? `Munching on: ${topic.name}` : "No topic selected"}</p>
         </div>
       </header>
 
+      {/*Sidebar with nav buttons*/}
       <div className="flex flex-1 min-h-0">
-        <aside className={`${collapsed ? "w-14" : "w-64"} flex flex-col border-r border-amber-900 p-3 transition-all`}>
-          <button onClick={() => setCollapsed(!collapsed)} className="self-end text-orange-400">
+        <aside className={`${collapsed ? "w-14" : "w-64"} flex flex-col bg-gray-800 border-r border-amber-900 p-3 transition-all`}>
+          <button onClick={() => setCollapsed(!collapsed)} className="self-end text-orange-400 cursor-pointer">
             {collapsed ? ">>" : "<<"}
           </button>
 
@@ -73,8 +76,10 @@ export default function Layout({ user, onSignOut }) {
           )}
         </aside>
 
-        <main className="flex-1 overflow-y-auto p-6">
-          <Outlet context={{ user, topic, setTopic, signOut: handleSignOut }} />   {/* space for the different sub pages like chat room ,quizzes, etc. Passing the context & functions like the user and topic */}
+        <main className="flex-1 overflow-y-auto p-6 bg-gray-900">
+          {/* space for the different sub pages like chat room ,quizzes, etc.
+           Passing the context & functions like the user and topic */}
+          <Outlet context={{ user, topic, setTopic, signOut: handleSignOut }} />   
         </main>
       </div>
     </div>
