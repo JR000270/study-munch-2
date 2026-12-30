@@ -14,7 +14,7 @@ export default function DeckDisplay({ cards }) {
   const [flipped, setFlipped] = useState(false);
 
   if (!cards || cards.length === 0) {
-    return <p className="text-orange-200">This deck has no cards yet!</p>;
+    return <p>This deck has no cards yet!</p>;
   }
 
   // Guard against the deck shrinking (e.g. a card was removed) while we're past the end.
@@ -34,12 +34,12 @@ export default function DeckDisplay({ cards }) {
         <button
           aria-label="Previous card"
           onClick={() => go(-1)}
-          className="text-6xl font-bold text-orange-400 hover:text-orange-300 px-2 select-none"
+          className="font-display text-4xl sm:text-6xl text-skin hover:text-glow px-2 select-none cursor-pointer"
         >
           &lt;
         </button>
 
-        <div className="relative flex-1 h-140 overflow-hidden">
+        <div className="relative flex-1 h-[clamp(260px,52vh,560px)] overflow-hidden">
           <AnimatePresence initial={false} custom={direction} mode="popLayout">
             <motion.div
               key={card.id ?? current}
@@ -62,18 +62,18 @@ export default function DeckDisplay({ cards }) {
                 aria-label={flipped ? "Show front" : "Show back"}
               >
                 <div
-                  className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl border-4 border-orange-500 bg-black"
+                  className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl bg-cream text-ink"
                   style={{ backfaceVisibility: "hidden" }}
                 >
-                  <p className="text-6xl font-semibold text-orange-400 text-center break-words">
+                  <p className="max-h-full overflow-y-auto text-3xl sm:text-5xl font-extrabold text-center break-words">
                     {card.front}
                   </p>
                 </div>
                 <div
-                  className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl border-4 border-orange-500 bg-black"
+                  className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl bg-[#ffc387] text-ink"
                   style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
                 >
-                  <p className="text-5xl text-white text-center break-words">
+                  <p className="max-h-full overflow-y-auto text-2xl sm:text-4xl text-center break-words">
                     {card.back}
                   </p>
                 </div>
@@ -85,13 +85,13 @@ export default function DeckDisplay({ cards }) {
         <button
           aria-label="Next card"
           onClick={() => go(1)}
-          className="text-6xl font-bold text-orange-400 hover:text-orange-300 px-2 select-none"
+          className="font-display text-4xl sm:text-6xl text-skin hover:text-glow px-2 select-none cursor-pointer"
         >
           &gt;
         </button>
       </div>
 
-      <p className="text-orange-200 text-lg">
+      <p className="text-lg">
         {current + 1}/{cards.length}
       </p>
     </div>

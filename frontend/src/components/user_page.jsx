@@ -16,14 +16,14 @@ export default function UserPage() {
   }
 
   return (
-    <div className="max-w-3xl flex flex-col gap-8 background bg-gray-800 p-6 rounded-lg shadow-lg border border-amber-900">
+    <div className="max-w-3xl mx-auto flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl text-orange-400">User Settings</h2>
-          <p className="text-orange-200 text-sm">Signed in as {user.username}</p>
+          <h1 className="font-display text-3xl">Settings</h1>
+          <p className="text-cream text-sm">Signed in as {user.username}</p>
         </div>
         <button onClick={handleSignOut}
-          className="px-4 py-2 rounded border border-orange-500 text-orange-300 hover:bg-amber-950 hover:cursor-pointer">
+          className="munch-btn-ghost">
           Sign out
         </button>
       </div>

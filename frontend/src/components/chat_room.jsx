@@ -1,8 +1,9 @@
-import { useOutletContext, Link} from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import { getChats, createChat, deleteChat, getMessages, sendMessage } from '../api';
 import muncherChomping from '../assets/gifs/study_munch_biting.webp';
-// import muncherAvatar from '../assets/images/study_munch.png';
+import ItemRow from './item_row';
+import NoTopic from './no_topic';
 
 export default function ChatRoom() {
   const { topic } = useOutletContext();
@@ -42,7 +43,7 @@ export default function ChatRoom() {
   }, [messages]);
 
   if (!topic) {
-    return <p className="text-orange-200">Pick a topic on <Link to="/home" className="underline">Home</Link> first.</p>;
+    return <NoTopic />;
   }
 
   //for adding a new chat to the topic
@@ -75,6 +76,7 @@ export default function ChatRoom() {
       e.preventDefault();
       const text = newMessage.trim();
       if (!text || !chat) return;
+      setError("");   // clear the last error before trying again
       setSending(true);
       setNewMessage("");
       // show the user's message immediately, before waiting on the LLM
@@ -90,106 +92,70 @@ export default function ChatRoom() {
       }
     }
 
+  if (!chat) {
+    return (
+      <div className="max-w-3xl mx-auto flex flex-col gap-5">
+        <h1 className="font-display text-3xl">Chats</h1>
+        {loading && <p>Loading...</p>}
+        {!loading && chats.length === 0 && <p className="text-lg">Nothing to chew on yet. Start your first chat below.</p>}
+        <ul>
+          {chats.map((c) => (
+            <ItemRow key={c.id} name={c.name} onOpen={() => setChat(c)} onDelete={() => handleDelete(c)} />
+          ))}
+        </ul>
+
+        <form onSubmit={handleAdd} className="flex gap-2">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="New chat name" placeholder="New chat name" className="munch-input flex-1" />
+          <button className="munch-btn">Add</button>
+        </form>
+        {error && <p role="alert" className="text-red-300">{error}</p>}
+      </div>
+    );
+  }
+
   return (
-    <>
-      {!chat && (
-          <div>
-            <h2 className="text-2xl text-orange-400">Chats about {topic.name}</h2>
-            <div className= "border border-amber-500 rounded max-w-xl p-3 flex flex-col gap-2">
-              <ul>
-                {loading && <li className="text-orange-200">Loading...</li>}
-                {!loading && chats.length === 0 && (
-                  <li className="text-orange-200">No chats yet. Add your first one below.</li>
-                  )}
-                {chats.map((c) => (
-                  <li key={c.id} className="flex items-center gap-1">
-                    <button onClick={() => setChat(c)} className="flex-1 text-left px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50">
-                      {c.name}
-                    </button>
-                    <button
-                      onClick={() => handleDelete(c)}
-                      aria-label={`Delete ${c.name}`}
-                      className="px-3 py-2 rounded text-orange-200 hover:bg-red-900/60 hover:text-red-300"
-                    >
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
+    // fills <main> exactly, so <main> never scrolls: only the message list in the middle does
+    <div className="h-full max-w-4xl mx-auto flex flex-col">
+      {/*header with back button and chat name*/}
+      <div className="shrink-0 pb-3 border-b border-line">
+        <button onClick={() => setChat(null)} className="munch-link">Back to chats</button>
+        <h1 className="text-2xl font-extrabold truncate">{chat.name}</h1>
+      </div>
 
-              <form onSubmit={handleAdd} className="flex gap-2 pt-2 border-t border-amber-700">
-                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New chat name" className="flex-1 p-2 rounded bg-black text-white" />
-                <button className="p-2 rounded bg-orange-500 font-bold">Add</button>
-              </form>
-              {error && <p className="text-red-400 text-sm">{error}</p>}
-             </div>
-          </div>
+      {/*chat room: takes the leftover height and scrolls (min-h-0 lets it be shorter than its messages)*/}
+      <div className="chat-scroll flex-1 min-h-0 overflow-y-auto">
+        <div className="flex flex-col gap-6 py-6 pr-3">
+          {messages.length === 0 && <p>No messages yet. Start the conversation below.</p>}
+
+          {messages.map((m, i) => (
+            <p key={i} className={`max-w-[85%] text-lg break-words ${
+              m.role === "user" ? "self-end px-4.5 py-3 bg-bubble rounded-2xl rounded-br-xs" : "self-start leading-relaxed"
+            }`}>
+              {m.content}
+            </p>
+          ))}
+        </div>
+
+        {/* invisible marker at the very end of the messages: the auto-scroll target */}
+        <div ref={bottomRef} />
+      </div>
+
+      {error && <p role="alert" className="shrink-0 py-2 text-red-300">{error}</p>}
+
+      {/*Sending messages*/}
+      <form onSubmit={handleSendMessage} className="shrink-0 flex gap-2 p-2 bg-gum border border-ember rounded-lg">
+        <input value={newMessage} onChange={(e) => setNewMessage(e.target.value)} aria-label="Your message" placeholder="Ask about your files" className="framed-input flex-1 min-w-0 px-3 placeholder:text-blush placeholder:opacity-100" />
+        <button className="munch-btn" disabled={sending}>{sending ? "Sending..." : "Send"}</button>
+      </form>
+
+      {/* the Study Muncher chomps from the bottom of the screen while waiting on a reply */}
+      {sending && (
+        <img
+          src={muncherChomping}
+          alt="The Muncher is chomping..."
+          className="fixed bottom-0 left-1/2 w-400 pointer-events-none z-50 animate-munch-rise"
+        />
       )}
-      {chat && (
-        // fills <main> exactly, so <main> never scrolls: only the message list in the middle does
-        <div className="h-full flex flex-col">
-          {/*header with back button and chat name*/}
-          <div className="shrink-0 border-b border-amber-700 p-3">
-            <button onClick={() => setChat(null)} className="text-orange-400 underline mb-2 hover:cursor-pointer">Back to chats</button>
-            <h2 className="text-2xl text-orange-400">Chat: {chat.name}</h2>
-          </div>
-          {/*chat room: takes the leftover height and scrolls (min-h-0 lets it be shorter than its messages)*/}
-          <div className="chat-scroll flex-1 min-h-0 overflow-y-auto">
-            
-            {/*showing chat messages*/}
-            <div className="flex flex-col gap-3 my-3 px-5">
-
-              {messages.length === 0 && <p className="text-orange-200">No messages yet. Start the conversation below.</p>}
-              
-              {messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={` py-2 max-w-[75%] ${
-                    m.role === "user"
-                      ? "self-end text-right"
-                      : "self-start"
-                  }`}
-                >
-                  {/* name row: flex lines the avatar and name up side by side
-                  <div className={`flex items-center gap-2 px-4 mb-1 ${m.role === "user" ? "justify-end" : ""}`}>
-                    {m.role !== "user" && (
-                      <img src={muncherAvatar} alt="" className="w-8 h-8 rounded-full object-cover" />
-                    )}
-                    <p className="text-orange-400 text-lg">{m.role === "user" ? "You" : "The Muncher"}</p>
-                  </div> */}
-                  <p className="px-6 text-orange-200 text-lg border rounded border-amber-700 bg-amber-900/40">{m.content}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* invisible marker at the very end of the messages: the auto-scroll target */}
-            <div ref={bottomRef} />
-          </div>
-
-            {/*Sending messages*/}
-            <form onSubmit={handleSendMessage} className="shrink-0 flex gap-2 pt-2 border-t border-amber-700">
-                  <input value={newMessage} onChange={(e) => setNewMessage(e.target.value)} placeholder="Type your message..." className="flex-1 p-2 rounded bg-black text-white" />
-                  {sending ? (
-                    <button className="p-2 rounded bg-orange-500 font-bold" disabled>
-                      Sending...
-                    </button>
-                  ) : (
-                    <button className="p-2 rounded bg-orange-500 font-bold">
-                      Send
-                    </button>
-                  )}
-            </form>
-
-            {/* the Study Muncher chomps from the bottom of the screen while waiting on a reply */}
-            {sending && (
-              <img
-                src={muncherChomping}
-                alt="The Muncher is chomping..."
-                className="fixed bottom-0 left-1/2 w-400 pointer-events-none z-50 animate-munch-rise"
-              />
-            )}
-          </div>
-        )}
-    </>
+    </div>
   );
 }

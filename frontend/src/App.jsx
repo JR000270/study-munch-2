@@ -17,7 +17,7 @@ function AppContent() {
 
   // On first load: if a token was saved, ask the backend who it belongs to.
   useEffect(() => {
-    if (!getToken()) { setChecking(false); return; }
+    if (!getToken()) { return; }
     getMe()
       .then(setUser)
       .catch(() => clearToken())                  // expired (60 min) or invalid: discard it

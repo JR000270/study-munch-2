@@ -1,4 +1,4 @@
-import { useOutletContext, Link } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { useState } from 'react';
 import { getQuiz, getAttempt, submitAttempt } from '../api';
 import QuizList from './quiz/quiz_list';
@@ -6,6 +6,7 @@ import QuizDetail from './quiz/quiz_detail';
 import QuizTaker from './quiz/quiz_taker';
 import AttemptReview from './quiz/attempt_review';
 import FeedbackOverlay from './quiz/feedback_overlay';
+import NoTopic from './no_topic';
 
 // Page controller: decides which quiz view to show. Each view loads and manages its own data.
 //   no quiz selected        -> QuizList
@@ -18,11 +19,11 @@ export default function Quizzes() {
   const [quiz, setQuiz] = useState(null);          // selected quiz summary { id, name, num_questions }
   const [taking, setTaking] = useState(null);      // full quiz being taken (questions + options)
   const [review, setReview] = useState(null);      // attempt being reviewed
-  const [feedback, setFeedback] = useState(null);  // { score, total } right after a submit
+  const [feedback, setFeedback] = useState(null);  // { score, total, results } right after a submit
   const [error, setError] = useState("");
 
   if (!topic) {
-    return <p className="text-orange-200">Pick a topic on <Link to="/home" className="underline">Home</Link> first.</p>;
+    return <NoTopic />;
   }
 
   //start (or retake) the selected quiz: fetch its questions, then switch to the taker
@@ -72,7 +73,7 @@ export default function Quizzes() {
 
   return (
     <>
-      {error && <p className="text-red-400 mb-2">{error}</p>}
+      {error && <p role="alert" className="max-w-3xl mx-auto mb-3 text-red-300">{error}</p>}
       {view}
       <FeedbackOverlay result={feedback} onContinue={() => setFeedback(null)} />
     </>

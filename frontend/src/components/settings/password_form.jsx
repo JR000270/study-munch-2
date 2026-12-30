@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { changePassword } from '../../api';
 
-const inputClass = "p-2 rounded bg-black text-white border border-amber-800";
+const inputClass = "munch-input";
 
 export default function PasswordForm() {
   const [open, setOpen] = useState(false);
@@ -38,12 +38,12 @@ export default function PasswordForm() {
   }
 
   return (
-    <section className="border border-amber-700 rounded p-4 flex flex-col gap-3">
+    <section className="border border-line rounded-md bg-gum/50 p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xl text-orange-400">Password</h3>
+        <h3 className="text-xl font-extrabold">Password</h3>
         {!open && (
           <button onClick={() => { setOpen(true); setSaved(false); }}
-            className="px-3 py-1 rounded bg-orange-500 font-bold hover:cursor-pointer">
+            className="munch-btn">
             Change password
           </button>
         )}
@@ -62,22 +62,22 @@ export default function PasswordForm() {
           <input className={inputClass} type="password" placeholder="Confirm new password"
             value={confirm} onChange={(e) => setConfirm(e.target.value)}
             autoComplete="new-password" required />
-          {mismatch && <p className="text-red-400 text-sm">Passwords don't match yet.</p>}
+          {mismatch && <p className="text-red-300 text-sm">Passwords don't match yet.</p>}
 
-          <p className="text-sm text-amber-300 bg-amber-950/60 rounded p-2">
+          <p className="text-sm text-amber-300 bg-bubble/60 rounded p-2">
             Write your new password down somewhere secure, like a password manager.
             There's no email reset, so if you forget it you won't be able to get back in.
           </p>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-red-300 text-sm">{error}</p>}
 
           <div className="flex gap-2">
             <button disabled={loading || mismatch}
-              className="px-3 py-1 rounded bg-orange-500 font-bold disabled:opacity-50 hover:cursor-pointer">
+              className="munch-btn">
               {loading ? "..." : "Save password"}
             </button>
             <button type="button" onClick={() => { reset(); setOpen(false); }}
-              className="px-3 py-1 text-orange-300 underline hover:cursor-pointer">
+              className="px-3 py-1 text-blush underline hover:cursor-pointer">
               Cancel
             </button>
           </div>

@@ -1,7 +1,10 @@
-import { useOutletContext, Link } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { getDecks, getCards, createDeck, deleteDeck } from '../api';
 import DeckDisplay from './deck_display';
+import ItemRow from './item_row';
+import NoTopic from './no_topic';
+import WikiFields from './wiki_fields';
 
 export default function Flashcards() {
   const { topic } = useOutletContext();
@@ -33,114 +36,78 @@ export default function Flashcards() {
       .catch(() => setError("Failed to load cards."));
   }, [deck]);
 
-  if (!topic) {
-    return <p className="text-orange-200">Pick a topic on <Link to="/home" className="underline">Home</Link> first.</p>;
+  if (!topic) return <NoTopic />;
+
+  //for adding a new deck (slow: the backend writes the cards with the LLM)
+  async function handleAdd(e) {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setError("");
+    setCreating(true);
+    try {
+      const newDeck = await createDeck(topic.id, newName.trim(), {
+        includeWikipedia: includeWiki,
+        wikiQuery: wikiQuery.trim(),
+      });
+      setDecks((prev) => [...prev, newDeck]);
+      setNewName("");
+      setWikiQuery("");
+    } catch {
+      setError("Failed to create deck.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  //for deleting a deck (and its cards) from the topic
+  async function handleDelete(d) {
+    if (!window.confirm(`Delete "${d.name}" and all its cards?`)) return;
+    setError("");
+    try {
+      await deleteDeck(d.id);
+      setDecks((prev) => prev.filter((x) => x.id !== d.id));
+    } catch {
+      setError("Failed to delete deck.");
+    }
+  }
+
+  if (deck) {
+    return (
+      <div className="max-w-5xl mx-auto">
+        <button onClick={() => { setDeck(null); setCards([]); }} className="munch-link">Back to decks</button>
+        <h1 className="text-2xl font-extrabold truncate">{deck.name}</h1>
+        {error && <p role="alert" className="text-red-300">{error}</p>}
+        <DeckDisplay key={deck.id} cards={cards} />
+      </div>
+    );
   }
 
   return (
-    <>
-      <h2 className="text-2xl text-orange-400">Flashcards about {topic.name}</h2>
+    <div className="max-w-3xl mx-auto flex flex-col gap-5">
+      <h1 className="font-display text-3xl">Flashcards</h1>
+      {loading && <p>Loading decks...</p>}
+      {!loading && decks.length === 0 && <p className="text-lg">No decks yet. Cook up your first one below.</p>}
+      <ul>
+        {decks.map((d) => (
+          <ItemRow key={d.id} name={d.name} onOpen={() => setDeck(d)} onDelete={() => handleDelete(d)} />
+        ))}
+      </ul>
 
-      {error && <p className="text-red-400">{error}</p>}
-
-
-      <div className= {`p-3 flex flex-col gap-2 ${deck ? "max-w-8xl":"max-w-xl border border-amber-500 rounded"}`}>
-        {!deck && (
-          <div>
-            {loading && <p className="text-orange-200">Loading decks...</p>}
-            {!loading && decks.length === 0 && (
-              <p className="text-orange-200">No decks yet. Add your first one below.</p>
-            )}
-            <ul>
-              {decks.map((d) => (
-                <li key={d.id} className="flex items-center gap-1">
-                  <button className="flex-1 text-left px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50"
-                  onClick={() => setDeck(d)}>
-                    {d.name}
-                  </button>
-                  <button
-                    aria-label={`Delete ${d.name}`}
-                    className="px-3 py-2 rounded text-orange-200 hover:bg-red-900/60 hover:text-red-300"
-                    onClick={async () => {
-                      if (!window.confirm(`Delete "${d.name}" and all its cards?`)) return;
-                      setError("");
-                      try {
-                        await deleteDeck(d.id);
-                        setDecks((prev) => prev.filter((x) => x.id !== d.id));
-                      } catch {
-                        setError("Failed to delete deck.");
-                      }
-                    }}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <form className="flex flex-wrap gap-2 pt-2 border-t border-amber-700" onSubmit={async (e) => {
-              e.preventDefault();
-              if (!newName.trim()) return;
-              setError("");
-              setCreating(true);
-              try {
-                const newDeck = await createDeck(topic.id, newName.trim(), {
-                  includeWikipedia: includeWiki,
-                  wikiQuery: wikiQuery.trim(),
-                });
-                setDecks((prev) => [...prev, newDeck]);
-                setNewName("");
-                setWikiQuery("");
-              } catch {
-                setError("Failed to create deck.");
-              } finally {
-                setCreating(false);
-              }
-            }}>
-              <input
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="flex-1 p-2 rounded bg-black text-white"
-                placeholder="New deck name"
-              />
-              <button
-                type="submit"
-                disabled={!newName.trim() || creating}
-                className="p-2 rounded bg-orange-500 font-bold disabled:opacity-50 enabled:hover:cursor-pointer"
-              >
-                {creating ? "Creating..." : "Create Deck"}
-              </button>
-              <label className="w-full flex items-center gap-2 text-orange-200">
-                <input
-                  type="checkbox"
-                  checked={includeWiki}
-                  onChange={(e) => setIncludeWiki(e.target.checked)}
-                  className="accent-orange-500"
-                />
-                Include Wikipedia search
-              </label>
-              {includeWiki && (
-                <input
-                  type="text"
-                  value={wikiQuery}
-                  onChange={(e) => setWikiQuery(e.target.value)}
-                  className="w-full p-2 rounded bg-black text-white border border-amber-600"
-                  placeholder="Wikipedia search (optional, defaults to topic)"
-                />
-              )}
-            </form>
-          </div>
-        )}
-        {deck && (
-          <div>
-            <button onClick={() => { setDeck(null); setCards([]); }} className="p-2 rounded bg-amber-600 text-white">
-              Back to decks
-            </button>
-            <h3 className="text-xl text-orange-400">Cards in {deck.name}</h3>
-            <DeckDisplay key={deck.id} cards={cards} />
-          </div>
-        )}
-      </div>
-    </>
+      <form onSubmit={handleAdd} className="flex flex-col gap-4">
+        <h2 className="text-xl font-extrabold">Cook up a new deck</h2>
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          aria-label="Deck name"
+          placeholder="Deck name"
+          className="munch-input"
+        />
+        <WikiFields include={includeWiki} onInclude={setIncludeWiki} query={wikiQuery} onQuery={setWikiQuery} />
+        <button disabled={!newName.trim() || creating} className="munch-btn self-start">
+          {creating ? "Creating..." : "Create deck"}
+        </button>
+      </form>
+      {error && <p role="alert" className="text-red-300">{error}</p>}
+    </div>
   );
 }

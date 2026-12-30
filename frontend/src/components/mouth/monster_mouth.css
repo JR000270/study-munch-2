@@ -1,0 +1,130 @@
+.mouth {
+  --face: clamp(270px, 38vh, 340px); /* height of the home page's orange face */
+  --lip: 28px; /* bottom lip on the home page */
+  --peek: 42px; /* how far the teeth poke into the workspace */
+  --skin: #f08a2c;
+  --ink: #231413;
+
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overflow: clip; /* like hidden, but focusing something off screen can't scroll it into view */
+  background: var(--color-mouth);
+  color: var(--color-cream);
+  font-family: var(--font-body);
+  font-size: 17px;
+}
+
+.mouth :focus-visible { outline: 3px solid var(--color-glow); outline-offset: 2px; }
+.mouth__face :focus-visible { outline-color: var(--ink); }
+/* An input that shares a frame with its button: ring the whole frame, not the input inside it. */
+.mouth .framed-input:focus-visible { outline: none; }
+.mouth form:has(> .framed-input:focus-visible) { outline: 3px solid var(--color-glow); }
+.mouth__face form:has(> .framed-input:focus-visible) { outline-color: var(--ink); outline-offset: 0; }
+
+/* The real page. In the workspace, layout.jsx pads its own top bar and content clear of the teeth. */
+.mouth__page {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: auto;
+}
+/* Uses data-wide, not data-pose, so the layout only changes once the page has been swapped. */
+.mouth[data-wide="true"] .mouth__page {
+  top: var(--face);
+  bottom: var(--lip);
+  padding-block: 92px;
+}
+
+/* The jaws never block clicks, except the face on the home page. */
+.mouth__jaws {
+  position: absolute;
+  inset: 0;
+  z-index: 40; /* over the page, but under pop-ups and the chomping Muncher (z-50) */
+  pointer-events: none;
+}
+.mouth[data-pose="shut"] .mouth__jaws {
+  pointer-events: auto;
+  user-select: none;
+  animation: mouth-thud 260ms var(--close) linear;
+}
+
+.mouth__jaw {
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  height: 100%;
+  background: var(--skin);
+  color: var(--ink);
+  /* Opening: starts quick, settles gently. */
+  transition: transform var(--open) cubic-bezier(0.6, 0, 0.15, 1);
+}
+.mouth[data-pose="shut"] .mouth__jaw {
+  /* Closing: speeds up until it hits. */
+  transition: transform var(--close) cubic-bezier(0.7, 0, 1, 0.7);
+}
+
+.mouth__jaw--top {
+  box-sizing: border-box;
+  bottom: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-bottom: 7px solid var(--ink);
+}
+.mouth__jaw--bottom {
+  box-sizing: border-box;
+  top: 100%;
+  border-top: 7px solid var(--ink);
+}
+
+/* Where each jaw sits in each pose. Only transform changes, so it stays smooth.
+   Teeth reach 81px past the lip, so "peek" parks the lip just off screen. */
+.mouth[data-pose="wide"] .mouth__jaw--top { transform: translateY(var(--face)); }
+.mouth[data-pose="wide"] .mouth__jaw--bottom { transform: translateY(calc(-1 * var(--lip))); }
+.mouth[data-pose="peek"] .mouth__jaw--top { transform: translateY(calc(var(--peek) - 81px)); }
+.mouth[data-pose="peek"] .mouth__jaw--bottom { transform: translateY(calc(81px - var(--peek))); }
+.mouth[data-pose="shut"] .mouth__jaw--top { transform: translateY(58vh); transform: translateY(58dvh); }
+.mouth[data-pose="shut"] .mouth__jaw--bottom { transform: translateY(calc(88px - 42vh)); transform: translateY(calc(88px - 42dvh)); }
+
+/* The face only takes clicks and keyboard focus on the home page. */
+.mouth__face {
+  height: var(--face);
+  box-sizing: border-box;
+  padding: 20px clamp(44px, 5.9vw, 88px) 24px;
+  visibility: hidden;
+  transition: visibility 0s var(--open);
+}
+.mouth[data-pose="wide"] .mouth__face {
+  visibility: visible;
+  pointer-events: auto;
+  transition: none;
+}
+.mouth[data-pose="shut"] .mouth__face {
+  visibility: visible;
+  transition: none;
+}
+
+.mouth__teeth {
+  position: absolute;
+  left: 0;
+  display: block;
+}
+.mouth__teeth--top { top: calc(100% + 5px); }
+.mouth__teeth--bottom { bottom: calc(100% + 5px); }
+
+/* He scowls as he bites. */
+.mouth__brow { transition: transform 0.2s; }
+.mouth[data-pose="shut"] .mouth__brow { transform: translateY(26px); }
+
+@keyframes mouth-thud {
+  25% { transform: translate(-7px, 9px); }
+  50% { transform: translate(6px, -6px); }
+  75% { transform: translate(-3px, 3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mouth__jaw, .mouth[data-pose="shut"] .mouth__jaw, .mouth__brow { transition: none; }
+  .mouth[data-pose="shut"] .mouth__jaws { animation: none; }
+}

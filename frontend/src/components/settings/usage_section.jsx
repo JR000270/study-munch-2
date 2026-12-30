@@ -31,8 +31,8 @@ export default function UsageSection() {
     getUsage().then(setUsage).catch((err) => setError(err.message));
   }, []);
 
-  if (error) return <Card><p className="text-red-400 text-sm">{error}</p></Card>;
-  if (!usage) return <Card><p className="text-orange-200">Loading usage...</p></Card>;
+  if (error) return <Card><p className="text-red-300 text-sm">{error}</p></Card>;
+  if (!usage) return <Card><p className="text-cream">Loading usage...</p></Card>;
 
   const { used_tokens: used, limit } = usage;
   const pct = limit > 0 ? used / limit : 0;
@@ -41,35 +41,35 @@ export default function UsageSection() {
   const { points, daysInMonth } = buildSeries(usage);
 
   // status: color always comes with a text label, never on its own
-  const status = pct >= 1 ? { label: "Limit reached", bar: "bg-red-500", text: "text-red-400" }
+  const status = pct >= 1 ? { label: "Limit reached", bar: "bg-red-500", text: "text-red-300" }
     : pct >= 0.8 ? { label: "Running low", bar: "bg-amber-400", text: "text-amber-300" }
-    : { label: null, bar: "bg-orange-500", text: "" };
+    : { label: null, bar: "bg-skin", text: "" };
 
   return (
     <Card>
       {/* headline number: the one thing most people come here to check */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-4xl font-bold text-orange-100 tabular-nums">
-            {fmt(used)} <span className="text-lg font-normal text-orange-300">/ {fmt(limit)} tokens</span>
+          <p className="text-4xl font-bold text-cream tabular-nums">
+            {fmt(used)} <span className="text-lg font-normal text-blush">/ {fmt(limit)} tokens</span>
           </p>
-          <p className="text-sm text-orange-200">
+          <p className="text-sm text-cream">
             {fmt(remaining)} left · resets {resets}
             {status.label && <span className={`ml-2 font-bold ${status.text}`}>⚠ {status.label}</span>}
           </p>
         </div>
-        <p className="text-2xl text-orange-300 tabular-nums">{Math.round(pct * 100)}%</p>
+        <p className="text-2xl text-blush tabular-nums">{Math.round(pct * 100)}%</p>
       </div>
 
       {usage.new_account_ends_at && (
-        <p className="text-sm text-orange-200 bg-amber-950/60 rounded p-2">
+        <p className="text-sm text-cream bg-bubble/60 rounded p-2">
           🌱 New account: your limit is {fmt(limit)} tokens until{" "}
           {new Date(usage.new_account_ends_at).toLocaleDateString(undefined, { month: "long", day: "numeric" })},
           then it goes up to {fmt(usage.full_limit)}.
         </p>
       )}
 
-      <div className="h-2 rounded-full bg-amber-950 overflow-hidden" role="meter"
+      <div className="h-2 rounded-full bg-bubble overflow-hidden" role="meter"
         aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label="Monthly token usage">
         <div className={`h-full rounded-full ${status.bar}`} style={{ width: `${Math.min(pct, 1) * 100}%` }} />
       </div>
@@ -78,10 +78,10 @@ export default function UsageSection() {
 
       {usage.by_feature.length > 0 && <FeatureBreakdown items={usage.by_feature} used={used} />}
 
-      <details className="text-sm text-orange-200">
-        <summary className="cursor-pointer text-orange-300">Show daily table</summary>
+      <details className="text-sm text-cream">
+        <summary className="cursor-pointer text-blush">Show daily table</summary>
         <table className="mt-2 w-full max-w-sm tabular-nums">
-          <thead><tr className="text-left text-orange-300"><th>Date</th><th className="text-right">Tokens</th><th className="text-right">Month total</th></tr></thead>
+          <thead><tr className="text-left text-blush"><th>Date</th><th className="text-right">Tokens</th><th className="text-right">Month total</th></tr></thead>
           <tbody>
             {points.filter((p) => p.tokens > 0).map((p) => (
               <tr key={p.day}>
@@ -99,8 +99,8 @@ export default function UsageSection() {
 
 function Card({ children }) {
   return (
-    <section className="border border-amber-700 rounded p-4 flex flex-col gap-4">
-      <h3 className="text-xl text-orange-400">Usage this month</h3>
+    <section className="border border-line rounded-md bg-gum/50 p-5 flex flex-col gap-4">
+      <h3 className="text-xl font-extrabold">Usage this month</h3>
       {children}
     </section>
   );
@@ -133,14 +133,14 @@ function UsageChart({ points, daysInMonth, limit }) {
         {/* recessive grid + y labels */}
         {yTicks.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#451a03" strokeWidth="1" />
-            <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" fill="#fdba74">
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#5e2826" strokeWidth="1" />
+            <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" fill="#e3bfa9">
               {t >= 1000 ? `${Math.round(t / 1000)}k` : t}
             </text>
           </g>
         ))}
         {xTicks.map((d) => (
-          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill="#fdba74">{d}</text>
+          <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="11" fill="#e3bfa9">{d}</text>
         ))}
 
         {/* monthly limit reference line, direct-labeled */}
@@ -150,16 +150,16 @@ function UsageChart({ points, daysInMonth, limit }) {
 
         {/* the usage line itself */}
         {points.length > 0 && <>
-          <path d={area} fill="#f97316" fillOpacity="0.15" />
-          <path d={line} fill="none" stroke="#fb923c" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={area} fill="#f08a2c" fillOpacity="0.15" />
+          <path d={line} fill="none" stroke="#f08a2c" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           {/* "today" marker, so the reader sees where the line currently ends */}
-          <circle cx={x(points.at(-1).day)} cy={y(last)} r="4.5" fill="#fb923c" stroke="black" strokeWidth="2" />
+          <circle cx={x(points.at(-1).day)} cy={y(last)} r="4.5" fill="#f08a2c" stroke="#2a0e11" strokeWidth="2" />
         </>}
 
         {/* crosshair */}
         {h && <>
-          <line x1={x(h.day)} x2={x(h.day)} y1={PAD.top} y2={baseline} stroke="#fed7aa" strokeOpacity="0.5" />
-          <circle cx={x(h.day)} cy={y(h.total)} r="4.5" fill="#fb923c" stroke="black" strokeWidth="2" />
+          <line x1={x(h.day)} x2={x(h.day)} y1={PAD.top} y2={baseline} stroke="#ffefe0" strokeOpacity="0.5" />
+          <circle cx={x(h.day)} cy={y(h.total)} r="4.5" fill="#f08a2c" stroke="#2a0e11" strokeWidth="2" />
         </>}
 
         {/* invisible hover targets: one full-height column per day, wider than the line */}
@@ -170,13 +170,13 @@ function UsageChart({ points, daysInMonth, limit }) {
       </svg>
 
       {last === 0 && (
-        <p className="absolute inset-0 flex items-center justify-center text-sm text-orange-300 pointer-events-none">
+        <p className="absolute inset-0 flex items-center justify-center text-sm text-blush pointer-events-none">
           No usage yet this month. Your chart fills in as you chat and make quizzes and flashcards.
         </p>
       )}
 
       {h && (
-        <div className="absolute top-0 pointer-events-none rounded bg-amber-950 border border-amber-700 px-2 py-1 text-xs text-orange-100 tabular-nums whitespace-nowrap"
+        <div className="absolute top-0 pointer-events-none rounded bg-gum border border-ember px-2 py-1 text-xs text-cream tabular-nums whitespace-nowrap"
           style={{ left: `${(x(h.day) / W) * 100}%`, transform: `translateX(${h.day > daysInMonth / 2 ? "-105%" : "5%"})` }}>
           <div className="font-bold">{h.date.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</div>
           <div>+{fmt(h.tokens)} that day</div>
@@ -192,15 +192,15 @@ function FeatureBreakdown({ items, used }) {
   const max = Math.max(...items.map((i) => i.tokens), 1);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-orange-300">By feature</p>
+      <p className="text-sm text-blush">By feature</p>
       {items.map((it) => (
-        <div key={it.feature} className="grid grid-cols-[6rem_1fr_7rem] items-center gap-3 text-sm text-orange-200">
+        <div key={it.feature} className="grid grid-cols-[6rem_1fr_7rem] items-center gap-3 text-sm text-cream">
           <span>{FEATURE_LABELS[it.feature] ?? it.feature}</span>
-          <div className="h-3 bg-amber-950/60 rounded">
-            <div className="h-full bg-orange-400 rounded" style={{ width: `${(it.tokens / max) * 100}%` }} />
+          <div className="h-3 bg-bubble/60 rounded">
+            <div className="h-full bg-skin rounded" style={{ width: `${(it.tokens / max) * 100}%` }} />
           </div>
           <span className="text-right tabular-nums">
-            {fmt(it.tokens)} <span className="text-orange-300/70">({used ? Math.round((it.tokens / used) * 100) : 0}%)</span>
+            {fmt(it.tokens)} <span className="text-blush/80">({used ? Math.round((it.tokens / used) * 100) : 0}%)</span>
           </span>
         </div>
       ))}

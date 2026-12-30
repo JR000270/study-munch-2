@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { getAttempts, deleteAttempt } from '../../api';
 import { toPercent } from './quiz_utils';
+import Teeth from './teeth';
 
-// One selected quiz: its name and a Take button on one side, its past attempts on the other.
+// One selected quiz: its name and a Take button, with its past attempts underneath.
 // Attempts load on mount, so coming back here after submitting shows the new attempt automatically.
 export default function QuizDetail({ quiz, onBack, onTake, onOpenAttempt }) {
   const [attempts, setAttempts] = useState([]);
@@ -30,45 +31,43 @@ export default function QuizDetail({ quiz, onBack, onTake, onOpenAttempt }) {
   }
 
   return (
-    <div>
-      <button onClick={onBack} className="text-orange-400 underline mb-2 hover:cursor-pointer">Back to quizzes</button>
+    <div className="max-w-3xl mx-auto flex flex-col gap-3">
+      <button onClick={onBack} className="munch-link self-start">Back to quizzes</button>
 
-      <div className="border border-amber-500 rounded max-w-3xl p-4 flex flex-col md:flex-row gap-6">
-        {/* left: the quiz itself */}
-        <div className="flex flex-col gap-3 md:w-1/2">
-          <h2 className="text-2xl text-orange-400">{quiz.name}</h2>
-          <p className="text-orange-200">{quiz.num_questions} questions</p>
-          <button onClick={onTake} className="self-start px-6 py-2 rounded bg-orange-500 font-bold hover:bg-orange-400 hover:cursor-pointer">
-            Take
-          </button>
+      <div className="flex flex-col gap-6 p-5 sm:p-7 bg-cream text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold break-words">{quiz.name}</h1>
+            <p>{quiz.num_questions} questions</p>
+          </div>
+          <button onClick={onTake} className="munch-btn">Take quiz</button>
         </div>
 
-        {/* right: past attempts, newest first */}
-        <div className="flex flex-col gap-2 md:w-1/2 md:border-l md:border-amber-700 md:pl-6">
-          <h3 className="text-xl text-orange-400">Attempts</h3>
-          <ul className="max-h-72 overflow-y-auto flex flex-col gap-1">
-            {loading && <li className="text-orange-200">Loading attempts...</li>}
-            {!loading && attempts.length === 0 && (
-              <li className="text-orange-200">No attempts yet. Hit Take to start.</li>
-            )}
+        {/* past attempts, newest first */}
+        <div>
+          <h2 className="text-lg font-extrabold">Attempts</h2>
+          {loading && <p>Loading attempts...</p>}
+          {!loading && attempts.length === 0 && <p>No attempts yet. Take the quiz to start.</p>}
+          <ul className="flex flex-col">
             {attempts.map((a, i) => {
               const number = attempts.length - i;   // newest is listed first but has the highest number
               return (
-                <li key={a.id} className="flex items-center gap-1">
-                  <button
-                    onClick={() => onOpenAttempt(a)}
-                    className="flex-1 flex justify-between text-left px-3 py-2 rounded text-orange-200 hover:bg-amber-950/50 hover:cursor-pointer"
-                  >
-                    <span>
-                      Attempt {number}{" "}
-                      <span className="text-orange-200/60 text-sm">{new Date(a.created_at).toLocaleDateString()}</span>
+                <li key={a.id} className="flex items-center gap-1 -mx-3">
+                  <button onClick={() => onOpenAttempt(a)}
+                    className="flex-1 min-w-0 flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2.5 rounded-md text-left hover:bg-[#ffc387] cursor-pointer">
+                    <span className="w-24 shrink-0 font-semibold">
+                      Attempt {number}
+                      <span className="block text-sm font-normal">{new Date(a.created_at).toLocaleDateString()}</span>
                     </span>
-                    <span className="font-bold text-orange-400">{toPercent(a.score, a.total)}%</span>
+                    {/* one tooth per question: as many filled in as were correct */}
+                    <Teeth dark flags={Array.from({ length: a.total }, (_, n) => n < a.score)}
+                      className="order-last sm:order-none flex-1 basis-full sm:basis-0 min-w-0 h-7" />
+                    <span className="ml-auto font-extrabold">{toPercent(a.score, a.total)}%</span>
                   </button>
                   <button
                     onClick={() => handleDelete(a, number)}
                     aria-label={`Delete attempt ${number}`}
-                    className="px-3 py-2 rounded text-orange-200 hover:bg-red-900/60 hover:text-red-300"
+                    className="size-11 shrink-0 rounded-md hover:bg-red-900 hover:text-white cursor-pointer"
                   >
                     ✕
                   </button>
@@ -76,7 +75,7 @@ export default function QuizDetail({ quiz, onBack, onTake, onOpenAttempt }) {
               );
             })}
           </ul>
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-800">{error}</p>}
         </div>
       </div>
     </div>

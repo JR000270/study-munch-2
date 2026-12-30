@@ -1,7 +1,77 @@
 @import "tailwindcss";
-/* Study Muncher peeking up from the bottom of the screen */
+
+/* Fonts live in assets/fonts. Each @font-face gives a file a name that CSS can use. */
+@font-face {
+  font-family: "Dela Gothic One";
+  src: url("./assets/fonts/DelaGothicOne-Latin.woff2") format("woff2");
+  font-display: swap;   /* show fallback text until the font has loaded */
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 400;
+  src: url("./assets/fonts/SchibstedGrotesk-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 600;
+  src: url("./assets/fonts/SchibstedGrotesk-600.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 800;
+  src: url("./assets/fonts/SchibstedGrotesk-800.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Every name here becomes Tailwind classes: --color-gum -> bg-gum, text-gum, border-gum... */
 @theme {
+  --font-display: "Dela Gothic One", sans-serif;     /* big headings */
+  --font-body: "Schibsted Grotesk", sans-serif;      /* everything else */
+
+  --color-mouth: #3a1518;    /* page background */
+  --color-gum: #2a0e11;      /* top bar, inputs */
+  --color-bubble: #5e2826;   /* chat bubbles, quiz options */
+  --color-line: #6e2f2d;     /* dividers */
+  --color-ember: #a8655a;    /* outlines */
+  --color-cream: #ffefe0;    /* main text, light panels */
+  --color-blush: #e3bfa9;    /* quieter text */
+  --color-skin: #f08a2c;     /* the Muncher's orange */
+  --color-glow: #ffb061;     /* links, focus rings */
+  --color-ink: #2e1113;      /* text on orange or cream */
+
+  /* Study Muncher peeking up from the bottom of the screen */
   --animate-munch-rise: munch-rise 0.35s ease-out both;
+}
+
+/* Shared looks. In the components layer, so a Tailwind class on the element can still override them. */
+@layer components {
+  .munch-btn, .munch-btn-ghost {
+    min-height: 44px;
+    padding: 8px 22px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .munch-btn { background: var(--color-skin); color: var(--color-ink); font-weight: 800; }
+  .munch-btn:hover:enabled { background: var(--color-glow); }
+  .munch-btn-ghost { border: 1px solid var(--color-ember); color: var(--color-cream); font-weight: 600; }
+  .munch-btn-ghost:hover:enabled { background: var(--color-bubble); }
+  .munch-btn:disabled, .munch-btn-ghost:disabled { opacity: 0.45; cursor: default; }
+
+  .munch-link { color: var(--color-glow); text-decoration: underline; cursor: pointer; }
+
+  .munch-input {
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--color-ember);
+    border-radius: 6px;
+    background: var(--color-gum);
+    color: var(--color-cream);
+  }
+  .munch-input::placeholder { color: var(--color-blush); opacity: 1; }
 }
 
 @keyframes munch-rise {

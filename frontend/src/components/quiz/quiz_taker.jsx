@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import QuestionCard, { QuestionNav } from './question_card';
+import Teeth from './teeth';
 
 // Taking a quiz. Answers live only in this component's state until Submit, so quitting
 // leaves nothing behind in the database (an Attempt row is only created by submitting).
@@ -14,8 +15,8 @@ export default function QuizTaker({ quiz, onQuit, onSubmit }) {
   if (questions.length === 0) {
     return (
       <div>
-        <p className="text-orange-200">This quiz has no questions.</p>
-        <button onClick={onQuit} className="text-orange-400 underline hover:cursor-pointer">Back to quiz</button>
+        <p>This quiz has no questions.</p>
+        <button onClick={onQuit} className="munch-link">Back to quiz</button>
       </div>
     );
   }
@@ -41,7 +42,9 @@ export default function QuizTaker({ quiz, onQuit, onSubmit }) {
   }
 
   return (
-    <div className="border border-amber-500 rounded max-w-2xl p-4 flex flex-col gap-4">
+    <div className="max-w-3xl mx-auto flex flex-col gap-6">
+      {/* one tooth per question, filled in once it's answered */}
+      <Teeth flags={questions.map((q) => Boolean(chosen[q.id]))} className="w-full max-h-12" />
       <QuestionCard
         number={index + 1}
         total={questions.length}
@@ -53,25 +56,16 @@ export default function QuizTaker({ quiz, onQuit, onSubmit }) {
         }))}
         onSelect={(answerId) => setChosen((prev) => ({ ...prev, [question.id]: answerId }))}
         actions={
-          <button
-            onClick={handleQuit}
-            className="px-3 py-2 rounded text-orange-200 border border-amber-600 hover:bg-red-900/60 hover:text-red-300 hover:cursor-pointer"
-          >
-            Quit
-          </button>
+          <button onClick={handleQuit} className="munch-btn-ghost">Quit</button>
         }
       />
 
       <QuestionNav index={index} total={questions.length} onMove={(step) => setIndex(index + step)}>
-        {/* grey until every question is answered, then orange with a glow */}
+        {/* outlined until every question is answered, then orange with a glow */}
         <button
           disabled={!allAnswered || submitting}
           onClick={handleSubmit}
-          className={`px-4 py-2 rounded font-bold transition-all ${
-            allAnswered
-              ? "bg-orange-500 text-black shadow-[0_0_16px_4px_rgba(249,115,22,0.7)] hover:bg-orange-400 hover:cursor-pointer"
-              : "bg-neutral-700 text-neutral-400 cursor-not-allowed"
-          }`}
+          className={allAnswered ? "munch-btn shadow-[0_0_16px_4px_rgba(240,138,44,0.7)]" : "munch-btn-ghost"}
         >
           {submitting ? "Submitting..." : "Submit"}
         </button>

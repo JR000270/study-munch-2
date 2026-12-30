@@ -21,16 +21,16 @@ export default function AttemptReview({ attempt, onBack, onRetake }) {
   const answered = question?.options.some((o) => o.chosen);
 
   return (
-    <div>
-      <button onClick={onBack} className="text-orange-400 underline mb-2 hover:cursor-pointer">Back to quiz</button>
-      <p className="text-orange-200 mb-2">
+    <div className="max-w-3xl mx-auto flex flex-col gap-3">
+      <button onClick={onBack} className="munch-link self-start">Back to quiz</button>
+      <p>
         Reviewing attempt from {new Date(attempt.created_at).toLocaleDateString()}: {" "}
-        <span className="text-orange-400 font-bold">{toPercent(attempt.score, attempt.total)}%</span>
+        <span className="font-extrabold">{toPercent(attempt.score, attempt.total)}%</span>
         {" "}({attempt.score}/{attempt.total})
       </p>
 
-      <div className="border border-amber-500 rounded max-w-2xl p-4 flex flex-col gap-4">
-        {!question && <p className="text-orange-200">This quiz has no questions.</p>}
+      <div className="flex flex-col gap-6">
+        {!question && <p>This quiz has no questions.</p>}
         {question && (
           <>
             <QuestionCard
@@ -41,26 +41,26 @@ export default function AttemptReview({ attempt, onBack, onRetake }) {
               options={question.options.map((o) => ({ ...o, state: reviewState(o, showAnswers) }))}
               actions={
                 <>
-                  <label className="flex items-center gap-2 text-orange-200 hover:cursor-pointer">
+                  <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={showAnswers}
                       onChange={(e) => setShowAnswers(e.target.checked)}
-                      className="accent-orange-500"
+                      className="size-5 accent-skin"
                     />
                     Show me the answers
                   </label>
-                  <button onClick={onRetake} className="px-3 py-2 rounded bg-orange-500 font-bold hover:cursor-pointer">
+                  <button onClick={onRetake} className="munch-btn">
                     Retake
                   </button>
                 </>
               }
             >
               {/* per-question result */}
-              {!answered && <p className="text-orange-200">You left this one blank.</p>}
+              {!answered && <p>You left this one blank.</p>}
               {answered && (question.is_correct
-                ? <p className="text-green-400 font-semibold">Correct</p>
-                : <p className="text-red-400 font-semibold">Incorrect</p>)}
+                ? <p className="text-green-300 font-semibold">Correct</p>
+                : <p className="text-red-300 font-semibold">Incorrect</p>)}
             </QuestionCard>
 
             <QuestionNav index={index} total={questions.length} onMove={(step) => setIndex(index + step)} />
