@@ -44,7 +44,7 @@ export default function Flashcards() {
       {error && <p className="text-red-400">{error}</p>}
 
 
-      <div className= {'border border-amber-500 rounded p-3 flex flex-col gap-2${deck ? "max-w-5xl":"max-w-xl"}'}>
+      <div className= {`p-3 flex flex-col gap-2 ${deck ? "max-w-8xl":"max-w-xl border border-amber-500 rounded"}`}>
         {!deck && (
           <div>
             {loading && <p className="text-orange-200">Loading decks...</p>}

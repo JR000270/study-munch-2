@@ -65,7 +65,7 @@ export default function DeckDisplay({ cards }) {
                   className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl border-4 border-orange-500 bg-black"
                   style={{ backfaceVisibility: "hidden" }}
                 >
-                  <p className="text-3xl font-semibold text-orange-400 text-center break-words">
+                  <p className="text-6xl font-semibold text-orange-400 text-center break-words">
                     {card.front}
                   </p>
                 </div>
@@ -73,7 +73,7 @@ export default function DeckDisplay({ cards }) {
                   className="absolute inset-0 flex items-center justify-center p-6 rounded-2xl border-4 border-orange-500 bg-black"
                   style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
                 >
-                  <p className="text-xl text-white text-center break-words">
+                  <p className="text-5xl text-white text-center break-words">
                     {card.back}
                   </p>
                 </div>
